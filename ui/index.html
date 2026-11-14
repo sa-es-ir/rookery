@@ -2,13 +2,13 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rookery — agents that work your issue queue</title>
-<meta name="description" content="Label a GitHub issue. Rookery plans it, waits for your approval, works through the tasks one at a time, and opens a draft pull request.">
+<title>Rookery — the agent plans, you approve, it never merges</title>
+<meta name="description" content="Label a GitHub issue. Rookery writes a plan and waits for a person with write access to approve it. Then it makes one commit for each task and opens a draft pull request. It never merges and never pushes to your base branch.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rookery">
 <meta property="og:url" content="https://rookery.run/">
-<meta property="og:title" content="Rookery — agents that work your issue queue">
-<meta property="og:description" content="Label a GitHub issue. Rookery plans it, waits for your approval, works through the tasks one at a time, and opens a draft pull request.">
+<meta property="og:title" content="Rookery — the agent plans, you approve, it never merges">
+<meta property="og:description" content="Label a GitHub issue. Rookery writes a plan and waits for a person with write access to approve it. Then it makes one commit for each task and opens a draft pull request. It never merges and never pushes to your base branch.">
 <meta property="og:image" content="https://rookery.run/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -41,8 +41,9 @@
   .hero .wrap{grid-template-columns:1.02fr .98fr;column-gap:64px;row-gap:0;align-items:start}
   .hero .crest{grid-area:1/1;margin-bottom:36px}   /* row-gap is 0 here, so the crest owns its own */
   .hero .copy{grid-area:2/1}
-  /* the card spans both rows: top edge on the crest, bottom edge on the copy block */
-  .hero .issue{grid-area:1/2/3/2;align-self:stretch}
+  /* the card spans both rows, top edge on the crest. Its own height: the copy block is
+     taller now (the CLI block), and a stretched card is mostly empty. */
+  .hero .issue{grid-area:1/2/3/2;align-self:start}
 }
 /* the emblem opens the page, centred over the headline column. No wordmark under
    it — the nav carries the name, and the H1 is the thing to read here. */
@@ -52,6 +53,22 @@
 .hero h1 em{font-style:normal;color:var(--fog)}
 .hero .lede{margin-top:24px;font-size:18px;line-height:1.6;font-weight:300;color:var(--ash);max-width:46ch}
 .hero .actions{margin-top:32px;display:flex;flex-wrap:wrap;gap:12px}
+.hero .fine{margin-top:16px;font-size:14px;line-height:1.7;color:var(--fog);font-weight:300}
+.hero .copy .eyebrow{margin-top:32px}
+/* a text link: the electric current is the underline (DESIGN.md) */
+.more{color:#fff;font-size:14px;padding-bottom:2px;background:var(--current) bottom/100% 1px no-repeat}
+.more:hover{background-size:100% 2px}
+.card .more,.refuse .more{display:inline-block;margin-top:16px}
+
+/* the CLI install command: a frosted block, two tabs, a copy control */
+.cli{margin-top:12px;background:rgba(13,10,25,.28);border:1px solid rgba(255,255,255,.1);border-radius:8px}
+.cli .bar{display:flex;align-items:center;gap:4px;padding:8px 8px 0 8px}
+.cli [data-os]{background:none;border:0;padding:6px 8px;font-size:13px;color:var(--fog);cursor:pointer}
+.cli [data-os]:hover{color:var(--ash)}
+.cli [aria-pressed=true]{color:#fff;background:var(--current) bottom/100% 2px no-repeat}
+.cli .frost{margin-left:auto;padding:5px 12px;font-size:13px}
+/* wraps anywhere: the long command must never widen the page on a phone */
+.cli code{display:block;padding:14px 16px;font:400 12px/1.7 var(--mono);letter-spacing:0;color:var(--ash);overflow-wrap:anywhere}
 
 /* signature: the live issue card */
 .issue{background:var(--surface);border-radius:16px;padding:32px;box-shadow:var(--inset);
@@ -124,6 +141,7 @@
 .close h2{font-size:clamp(28px,4vw,40px);line-height:1;letter-spacing:-.86px}
 .close p{margin:20px auto 32px;color:var(--fog);max-width:50ch;font-weight:300}
 .close code{font-family:var(--mono);font-size:14px;color:#fff}
+.close .actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
 
 footer{border-top:1px solid var(--smoke);padding:56px 0 72px;position:relative}
 footer::before{content:"";position:absolute;inset:0;pointer-events:none;
@@ -160,8 +178,8 @@ footer .links a:hover{color:#fff}
     <a href="about.html">About</a>
   </nav>
   <div class="right">
-    <a class="frost" href="https://github.com/sa-es-ir/rookery">GitHub</a>
-    <a class="cta" href="portal.html">Open portal</a>
+    <a class="frost" href="portal.html">Sign in</a>
+    <a class="cta" href="/install">Install</a>
   </div>
 </div></header>
 
@@ -175,9 +193,19 @@ footer .links a:hover{color:#fff}
       writes a plan you sign off on, then works the task list one task at a time and opens a
       draft pull request. It never merges. That part is still yours.</p>
     <div class="actions">
-      <a class="cta" href="portal.html">Open portal</a>
-      <a class="ghost" href="#how">See the loop</a>
+      <a class="cta" href="/install">Install the GitHub App</a>
     </div>
+    <p class="fine">Free while in beta, with your own model key. Organisation keys come next.</p>
+    <div class="eyebrow">Or the local CLI</div>
+    <div class="cli">
+      <div class="bar">
+        <button type="button" data-os="unix" aria-pressed="true">macOS / Linux</button>
+        <button type="button" data-os="win" aria-pressed="false">Windows</button>
+        <button type="button" class="frost" id="copy">Copy</button>
+      </div>
+      <code id="cmd">curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sa-es-ir/rookery/releases/latest/download/rookery-cli-installer.sh | sh</code>
+    </div>
+    <p class="fine">Runs on your computer. No GitHub App, no account. <a class="more" href="docs.html#cli">CLI docs</a></p>
   </div>
 
   <article class="issue" aria-label="Example issue, running">
@@ -239,22 +267,26 @@ footer .links a:hover{color:#fff}
       each one is what keeps a long run predictable.</p>
   </div>
   <div class="cards">
+    <div class="card"><div class="eyebrow">Approval</div>
+      <h3>Your approval is read, not judged</h3>
+      <p>The word is matched against a pattern, and the author must have write access on that
+        repository. No model decides whether you meant yes, and the bot is filtered out so it can't approve itself.</p>
+      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+    <div class="card"><div class="eyebrow">Authorship</div>
+      <h3>One commit per approved task</h3>
+      <p>Rookery ticks the checkbox and writes the commit, one for each task. Task sessions
+        run with <code>git push</code> and <code>gh</code> denied outright, so the agent
+        cannot publish.</p>
+      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+    <div class="card"><div class="eyebrow">Limits</div>
+      <h3>A daily limit, checked before every call</h3>
+      <p>Each repository has a limit of model calls and of dollars for each day. Rookery
+        checks it before each call, and a run that reaches it stops with its work committed.</p>
+      <a class="more" href="docs.html#safety">How it is enforced</a></div>
     <div class="card"><div class="eyebrow">Cost</div>
       <h3>Task 15 costs what task 1 did</h3>
       <p>Every task gets its own session, so context never snowballs across a long issue.
         <code>decisions.md</code> is the only thing that crosses between tasks.</p></div>
-    <div class="card"><div class="eyebrow">Authorship</div>
-      <h3>Rookery commits, the agent doesn't</h3>
-      <p>Task sessions run with <code>git push</code> and <code>gh</code> denied outright.
-        The orchestrator ticks the checkbox and writes the commit, so history stays legible.</p></div>
-    <div class="card"><div class="eyebrow">Approval</div>
-      <h3>Your approval is read, not judged</h3>
-      <p>The word is matched against a pattern, and the author must have write access on that
-        repository. No model decides whether you meant yes, and the bot is filtered out so it can't approve itself.</p></div>
-    <div class="card"><div class="eyebrow">Review</div>
-      <h3>The plan ships inside the PR</h3>
-      <p>Plan, tasks and decisions are committed to the branch. A reviewer sees what was
-        intended next to what was written, in one place.</p></div>
     <div class="card"><div class="eyebrow">Isolation</div>
       <h3>One worktree per issue</h3>
       <p>Each issue gets its own branch and its own checkout, so two repositories can share an
@@ -274,9 +306,11 @@ footer .links a:hover{color:#fff}
   </div>
   <div class="refuse">
     <div><span class="no">never</span><b>Push to your base branch</b>
-      <p>Checked before every push. Branch protection is the backstop, not the guard.</p></div>
+      <p>Checked before every push. Branch protection is the backstop, not the guard.</p>
+      <a class="more" href="docs.html#safety">How it is enforced</a></div>
     <div><span class="no">never</span><b>Merge anything</b>
-      <p>The output is a draft pull request. A human merges, every time.</p></div>
+      <p>The output is a draft pull request. A human merges, every time.</p>
+      <a class="more" href="docs.html#safety">How it is enforced</a></div>
     <div><span class="no">never</span><b>Act on an unsigned webhook</b>
       <p>The signature is verified first, and repositories without the App installed are dropped.</p></div>
     <div><span class="no">never</span><b>Guess at a result</b>
@@ -288,7 +322,10 @@ footer .links a:hover{color:#fff}
   <h2>Point it at a repository</h2>
   <p>Install the GitHub App on the repos you want covered, steer each one with
     <code>.rookery/workflow.json</code>, and watch every run from one place.</p>
-  <a class="cta" href="portal.html">Open portal</a>
+  <div class="actions">
+    <a class="cta" href="/install">Install the GitHub App</a>
+    <a class="ghost" href="portal.html">Open portal</a>
+  </div>
 </section></div>
 
 <footer><div class="wrap">
@@ -300,6 +337,7 @@ footer .links a:hover{color:#fff}
     <a href="portal.html">Portal</a>
     <a href="#how">How it works</a>
     <a href="docs.html">Docs</a>
+    <a href="docs.html#cli">CLI</a>
     <a href="about.html">About</a>
     <a href="about.html#contact">Contact</a>
     <a href="https://github.com/sa-es-ir/rookery">Source</a>
@@ -350,6 +388,21 @@ async function loop(){
 
 if (still){ show(PHASES[5]); items.forEach(li => li.className = 'done'); }
 else loop();
+
+// The CLI block: the two commands from docs/cli.md, the tab picked from the visitor's platform.
+const CLI = {
+  unix: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sa-es-ir/rookery/releases/latest/download/rookery-cli-installer.sh | sh",
+  win: 'powershell -ExecutionPolicy Bypass -c "irm https://github.com/sa-es-ir/rookery/releases/latest/download/rookery-cli-installer.ps1 | iex"',
+};
+const cmd = document.getElementById('cmd'), copy = document.getElementById('copy');
+const tabs = [...document.querySelectorAll('.cli [data-os]')];
+const pick = os => { cmd.textContent = CLI[os]; tabs.forEach(t => t.setAttribute('aria-pressed', t.dataset.os === os)); };
+tabs.forEach(t => t.onclick = () => pick(t.dataset.os));
+pick(/^win/i.test(navigator.platform) ? 'win' : 'unix');
+copy.onclick = () => navigator.clipboard.writeText(cmd.textContent).then(() => {
+  copy.textContent = 'Copied';
+  setTimeout(() => copy.textContent = 'Copy', 1500);
+});
 
 // The pulse band: no numbers (a static host, a failed call) means no band, never zeros we made up.
 fetch('/api/pulse').then(r => r.ok ? r.json() : Promise.reject()).then(p => {

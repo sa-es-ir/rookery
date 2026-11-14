@@ -2009,6 +2009,12 @@ code, _, hb = web.route("GET", "/healthz", {})
 assert code == 200 and hb == b"ok", "healthz is a bare ok"
 assert web.route("POST", "/healthz", {})[0] == 404, "healthz is GET-only"
 
+# install: the landing page's button goes to this instance's own App, with no session
+code, hdrs, _ = web.route("GET", "/install", {})
+assert code == 302 and dict(hdrs)["Location"].endswith("/installations/new"), "install redirects to the App's install page"
+assert dict(hdrs)["Location"] == f"https://github.com/apps/{agent.ME.removesuffix('[bot]')}/installations/new"
+assert web.route("POST", "/install", {})[0] == 404, "install is GET-only"
+
 # follow-up: a mention on the issue once its draft PR is open — an answer, or a change pushed and reviewed
 agent.sh, agent.WORKSPACE, agent.REPOS = real_sh, Path(tempfile.mkdtemp()), {"o/r": "main"}
 g = lambda cwd, *a: subprocess.run(("git",) + a, cwd=cwd, capture_output=True, check=True, text=True).stdout.strip()

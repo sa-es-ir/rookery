@@ -235,7 +235,7 @@ def workflow(s, repo):
             # so a repo the user cannot see never shows, even when the App has it
             "repos": [r for r in visible(s) if r.split("/")[0] == repo.split("/")[0]
                       and r != repo and r not in wf["with"] and r.split("/")[1] != agent.ORG],
-            "install": f"https://github.com/apps/{agent.ME.removesuffix('[bot]')}/installations/new",
+            "install": install_url(),
             "skipped": got["skipped"],
             "agents": {n: {"description": m.get("description", ""), "source": got["agent_sources"][n],
                            "model": m.get("model")} for n, m in got["agents"].items()},
@@ -335,6 +335,10 @@ def set_provider(owner, name, by):
 
 # --- routing -----------------------------------------------------------------
 
+def install_url():
+    """Where this instance's own App is installed: a self-hosted one links to its own App."""
+    return f"https://github.com/apps/{agent.ME.removesuffix('[bot]')}/installations/new"
+
 def route(method, url, headers, body=b""):
     """-> (status, [(header, value)], body). The webhook (POST /) is not here: see Handler."""
     u = urllib.parse.urlsplit(url)
@@ -346,6 +350,9 @@ def route(method, url, headers, body=b""):
 
     if method == "GET" and path == "/api/pulse":   # the landing page's numbers: totals only, no session
         return js(200, agent.pulse())
+
+    if method == "GET" and path == "/install":   # the landing page's button: this instance's own App, no session, no db
+        return 302, [("Location", install_url())], b""
 
     if method == "GET" and path == "/healthz":   # uptime checks: no session, db, gh or claude
         return text(200, "ok")
