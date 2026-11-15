@@ -1,0 +1,32 @@
+[
+ {
+  "why": "both exist: CLAUDE.md wins",
+  "files": {"CLAUDE.md": "Use tabs.", "AGENTS.md": "Use spaces."},
+  "file": "CLAUDE.md",
+  "text": "Use tabs."
+ },
+ {
+  "why": "no CLAUDE.md: AGENTS.md steers",
+  "files": {"AGENTS.md": "Use spaces."},
+  "file": "AGENTS.md",
+  "text": "Use spaces."
+ },
+ {
+  "why": "an empty CLAUDE.md says nothing, so AGENTS.md steers",
+  "files": {"CLAUDE.md": "", "AGENTS.md": "Use spaces."},
+  "file": "AGENTS.md",
+  "text": "Use spaces."
+ },
+ {
+  "why": "the name is exact: agents.md is not AGENTS.md",
+  "files": {"agents.md": "Use spaces."},
+  "file": "",
+  "text": ""
+ },
+ {
+  "why": "neither: no instructions",
+  "files": {},
+  "file": "",
+  "text": ""
+ }
+]

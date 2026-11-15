@@ -9,6 +9,7 @@ Rookery does not read configuration from the branch that the agent changes. Thus
 | Path | Purpose |
 | --- | --- |
 | `CLAUDE.md` | Instructions for the agent. Rookery reads only the file at the root. The maximum size is 64 KB. |
+| `AGENTS.md` | Rookery reads the root `AGENTS.md` when there is no root `CLAUDE.md`. If the two files exist, Rookery uses `CLAUDE.md` only. The run log shows which file Rookery read. |
 | `.rookery/workflow.json` | The agent, the skills and the instructions for each part of a run, and the other repositories that an issue can change. |
 | `.rookery/agents/<name>.md` | Agents for Rookery only. |
 | `.rookery/skills/<name>/SKILL.md` | Skills for Rookery only. |
@@ -167,4 +168,4 @@ To change the workflow without JSON, use the builder at the top of **Workflow**.
 
 ## A pull request that changes the configuration
 
-If a branch of Rookery changes `.rookery/`, `.claude/` or the root `CLAUDE.md`, the pull request starts with a warning. Review that change carefully. After you merge it, it controls the agent on the next runs.
+If a branch of Rookery changes `.rookery/`, `.claude/`, the root `CLAUDE.md` or the root `AGENTS.md`, the pull request starts with a warning. Review that change carefully. After you merge it, it controls the agent on the next runs.

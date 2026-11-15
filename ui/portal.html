@@ -75,6 +75,13 @@ main{min-width:0}
 .bar{grid-column:1/-1;height:3px;border-radius:9999px;background:var(--shell);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--current);transition:width .4s}
 .empty{color:var(--fog);font-weight:300;font-size:15px;padding:40px 0}
+.starts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:-16px}
+.start{box-shadow:var(--inset);border-radius:16px;padding:22px 24px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.start h3{font-size:18px;font-weight:400;color:#fff}
+.start p{font-size:14px;line-height:1.5;color:var(--ash);font-weight:300}
+.start .mono{font-size:12px;color:#fff;overflow-wrap:anywhere}
+.start .go{margin-top:auto;padding-top:8px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.start .go .cta,.start .go .ghost{font-size:14px;padding:10px 18px}
 
 /* one run */
 .back{margin-bottom:20px}
@@ -454,7 +461,7 @@ main{min-width:0}
 <script>
 // ponytail: polls every 4s while the tab is visible; a push channel is not worth it at this size.
 const $ = s => document.querySelector(s);
-const state = {me: null, repo: null, run: null, repos: null, days: 90};
+const state = {me: null, repo: null, run: null, repos: null, days: 30};
 
 /* DOM from data. Issue titles and errors are user-written: text only, never innerHTML. */
 function h(tag, attrs, ...kids){
@@ -484,7 +491,14 @@ const LBL = {running: 'live', ok: 'ok', failed: 'err', cancelled: 'err', interru
 const ACT = {plan: 'plan', reply: 'plan revision', implement: 'implementation', 'pr-review': 'PR review',
   memory: 'repo notes', 'follow-up': 'follow-up'};
 
-// the one line the whole page exists for: where a run is, or where it stopped
+// the rookery:* labels in plain words, for people who never read the Workflow page
+const PHASE = {'rookery:planning': 'Planning', 'rookery:awaiting-input': 'Waits for your answer',
+  'rookery:awaiting-approval': 'Waits for approval', 'rookery:implementing': 'Working the tasks',
+  'rookery:reviewing': 'Reviewing the diff', 'rookery:done': 'Draft PR open',
+  'rookery:changes-wanted': 'Draft PR open, changes wanted', 'rookery:error': 'Stopped with an error'};
+
+// the one line the whole page exists for: where a run is, or where it stopped. `r.latest`: no
+// later run on its issue, so the label it left is the issue's label now and can say what it waits for.
 function where(r){
   const t = r.task && ('task ' + r.task.i + ' of ' + r.task.of);
   const doing = {implement: 'starting', 'pr-review': 'reviewing', memory: 'updating notes',
@@ -493,8 +507,39 @@ function where(r){
   if (r.status === 'failed') return t ? 'Failed at ' + t : 'Failed while ' + doing;
   if (r.status === 'cancelled') return 'Cancelled' + (t ? ' at ' + t : '');
   if (r.status === 'interrupted') return 'Interrupted by a restart' + (t ? ' at ' + t : '');
+  if (r.latest && ['rookery:awaiting-input', 'rookery:awaiting-approval'].includes(r.phase))
+    return PHASE[r.phase] + (r.phase === 'rookery:awaiting-approval' ? ': comment approve on the issue' : ' on the issue');
+  if (r.phase === 'rookery:awaiting-input') return 'Plan posted, with questions';
+  if (r.phase === 'rookery:changes-wanted') return 'Draft PR opened, changes wanted';
   return {implement: 'Done — draft PR opened', plan: 'Plan posted', 'pr-review': 'Review posted',
     memory: 'Notes checked', 'follow-up': 'Follow-up posted'}[r.act] || 'Plan revised';
+}
+
+// a first issue anyone can check in minutes: same shape as docs/issue-template.md
+const tryIt = repo => 'https://github.com/' + repo + '/issues/new?' + new URLSearchParams({
+  title: 'Add a "How to run the tests" section to the README',
+  labels: 'rookery:trigger',
+  body: '## What must change\n\nAdd a short section to the README that says how to run the tests of this '
+    + 'project: the command, and what must be installed first.\n\n## How to know that it is correct\n\n'
+    + 'The section names one command that runs the tests, and that command works on a fresh clone.\n\n'
+    + '## Where to look\n\nThe README, and the build and CI files (for example package.json, Makefile, '
+    + 'pyproject.toml, .github/workflows/).'});
+
+// no runs yet: the three ways in, each with its next action
+function starts(repo){
+  const card = (title, text, ...go) => h('div', {class: 'start'}, h('h3', null, title), h('p', null, ...text),
+    h('div', {class: 'go'}, ...go));
+  const out = {target: '_blank', rel: 'noopener'};
+  return h('div', {class: 'starts'},
+    card('Plan an issue', ['Rookery reads the issue and posts a plan. It writes no code until you comment ',
+        h('span', {class: 'mono'}, 'approve'), '.'],
+      h('a', {class: 'cta', href: tryIt(repo), ...out}, 'Try it on ' + repo),
+      h('a', {class: 'link', href: '/docs.html#issue-template'}, 'Issue template')),
+    card('Review a PR', ['On an open pull request, comment ', h('span', {class: 'mono'}, '@' + state.me.agent),
+        ' or add the label ', h('span', {class: 'mono'}, 'rookery:pr-review'), '. Rookery posts one review. It changes nothing.'],
+      h('a', {class: 'ghost', href: 'https://github.com/' + repo + '/pulls', ...out}, 'Open pull requests')),
+    card('Try the CLI', ['The same flow on a repo on your computer. No GitHub App and no account. It never pushes.'],
+      h('a', {class: 'ghost', href: '/docs.html#cli'}, 'Install the CLI')));
 }
 
 function progress(r){
@@ -578,6 +623,8 @@ async function list(){
   if (state.repos && !state.repos.length) return $('#runs').replaceChildren(noRepos());
   const d = await call('/api/runs' + (state.repo ? '?repo=' + encodeURIComponent(state.repo) : ''));
   const live = new Set(d.runs.filter(r => r.status === 'running').map(r => r.repo));
+  const seen = new Set();   // newest first: the first run of each issue is its latest
+  for (const r of d.runs){ const k = r.repo + '#' + r.n; r.latest = !seen.has(k); seen.add(k); }
   document.querySelectorAll('.repos .dot[data-repo]').forEach(e => e.classList.toggle('on', live.has(e.dataset.repo)));
   $('#runs').replaceChildren(...(d.runs.length ? d.runs.map(r =>
     h('a', {class: 'run', href: '#run/' + r.id},
@@ -587,7 +634,7 @@ async function list(){
       h('span', {class: 'lbl ' + (LBL[r.status] || '')}, where(r)),
       r.status === 'failed' && r.error && h('div', {class: 'why'}, r.error.split('\n')[0]),
       r.act === 'implement' && h('div', {class: 'bar'}, h('i', {style: 'width:' + progress(r) + '%'}))))
-    : [h('p', {class: 'empty'}, 'No runs yet. Label an issue rookery:trigger to start one.')]));
+    : [h('p', {class: 'empty'}, 'No runs yet. Start with one of these.'), starts(state.repo || state.repos[0].repo)]));
 }
 
 /* --- one run, step by step --- */
@@ -595,8 +642,8 @@ function stepView(s){
   // a companion's commit, push or PR names its repo; the home's says nothing more
   const inRepo = () => s.repo ? [' in ', h('span', {class: 'mono'}, s.repo)] : [];
   const t = {
-    phase: () => ['Label ', h('span', {class: 'lbl'}, s.label)],
-    base: () => ['Read CLAUDE.md and skills from ', h('span', {class: 'mono'}, s.branch),
+    phase: () => [(PHASE[s.label] || 'Label') + ' ', h('span', {class: 'lbl'}, s.label)],
+    base: () => ['Read ' + (s.guide || 'CLAUDE.md') + ' and skills from ', h('span', {class: 'mono'}, s.branch),
       h('small', null, s.sha.slice(0, 12) + (s.skills.length ? ' · ' + s.skills.join(', ') : '')
         + (s.org ? ' · owner defaults ' + s.org.replace(/@(\w{12})\w*$/, '@$1') : '')
         + (s.with ? ' · with ' + s.with.map(w => w.replace(/@(\w{12})\w*$/, '@$1')).join(', ') : '')
@@ -660,10 +707,12 @@ async function latest(){
   const repo = state.repo, d = await call('/api/runs?repo=' + encodeURIComponent(repo));
   if (state.repo !== repo || state.view !== 'stats') return;
   const r = d.runs[0];
+  if (r) r.latest = true;   // the repo's newest run is its issue's newest too
   $('#latest').replaceChildren(r
     ? h('a', {class: 'run-at', href: '#run/' + r.id}, h('span', {class: 'lbl ' + (LBL[r.status] || '')}, r.status),
         h('span', null, where(r)), h('small', null, title(r) + ' · ' + ACT[r.act] + ' · ' + day(r.started)))
-    : h('span', {class: 'run-at'}, h('small', null, 'No runs on this repo yet. Label an issue rookery:trigger to start one.')),
+    : h('span', {class: 'run-at'}, h('small', null, 'No runs on this repo yet. '),
+        h('a', {class: 'link', href: tryIt(repo), target: '_blank', rel: 'noopener'}, 'Try it: open a starter issue')),
     h('a', {class: 'link', href: '#runs'}, 'All runs →'));
 }
 
@@ -784,7 +833,7 @@ async function flow(){
     h('div', {class: 'wfacts'},
       h('span', null, 'Base ', h('b', null, w.base)),
       h('span', null, 'At ', h('b', null, w.sha.slice(0, 12))),
-      h('span', null, 'CLAUDE.md ', h('b', null, w.claude_md ? (w.claude_md / 1024).toFixed(1) + ' KB' : 'none')),
+      h('span', null, w.guide + ' ', h('b', null, w.claude_md ? (w.claude_md / 1024).toFixed(1) + ' KB' : 'none')),
       w.org && h('span', null, 'Owner defaults ', h('b', null, w.org.repo + ' @ ' + w.org.sha.slice(0, 12)))),
     builder(w, cat),
     edit,

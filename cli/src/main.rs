@@ -264,8 +264,8 @@ fn doctor(base: Option<String>) -> Result<(), String> {
                     let after: Vec<_> = s.workflow["after"].as_array().unwrap().iter()
                         .map(|a| format!("{} ({})", a["agent"].as_str().unwrap(), a["mode"].as_str().unwrap())).collect();
                     say(Some(true), "steering", format!(
-                        "CLAUDE.md {} KB; after steps: {}; repo agents: {}; skills: {}",
-                        s.claude_md.len().div_ceil(1024), if after.is_empty() { "none".into() } else { after.join(", ") },
+                        "{} {} KB; after steps: {}; repo agents: {}; skills: {}",
+                        if s.guide.is_empty() { "CLAUDE.md" } else { &s.guide }, s.claude_md.len().div_ceil(1024), if after.is_empty() { "none".into() } else { after.join(", ") },
                         if own.is_empty() { "none".into() } else { own.join(", ") },
                         if s.sources.is_empty() { "none".into() } else { s.sources.iter().map(|(k, v)| format!("{k} ({v})")).collect::<Vec<_>>().join(", ") }));
                     job.plugin = Some(plug);

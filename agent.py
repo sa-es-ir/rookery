@@ -789,13 +789,14 @@ def pin(c):
         said = f"{len(notes)}, {hashlib.sha256(notes.encode()).hexdigest()[:12]}" if notes else ""
     a["memory"] = notes
     step(c.repo, "base", branch=c.base, sha=a["sha"], provider=prov, **({"key_id": kid} if kid else {}),
+         **({"guide": a["guide"]} if a["guide"] else {}),
          skills=sorted(a["sources"]), sources=a["sources"],
          agents=sorted(n for n, src in a["agent_sources"].items() if src != "built-in"),
          **({"org": f"{a['org']['repo']}@{a['org']['sha']}"} if a["org"] else {}),
          **({"with": [f"{w['repo']}@{w['sha']}" for w in a["with"]]} if a["with"] else {}),
          **({"skipped": a["skipped"]} if a["skipped"] else {}),
          **({"memory": said} if said else {}))
-    log(f"#{c.n} pinned origin/{c.base} at {a['sha'][:12]}: {len(a['claude_md'])} chars of CLAUDE.md, "
+    log(f"#{c.n} pinned origin/{c.base} at {a['sha'][:12]}: {len(a['claude_md'])} chars of {a['guide'] or 'CLAUDE.md'}, "
         f"skills {a['sources']}")
 
 
@@ -806,6 +807,16 @@ def oid(cwd, sha, p):
 
 def blob(cwd, sha, p):
     return sh("git", "cat-file", "blob", o, cwd=cwd) if (o := oid(cwd, sha, p)) else ""
+
+
+# a repo's own instructions at its root: CLAUDE.md, else AGENTS.md (the name other agents read)
+GUIDES = ("CLAUDE.md", "AGENTS.md")
+
+
+def guide(read):
+    """(file, text) of the first of GUIDES that read(file) finds non-empty, ("", "") when none
+    does. fixtures/guide.json: the CLI picks the same file."""
+    return next(((f, t) for f in GUIDES if (t := read(f))), ("", ""))
 
 
 def untar(cwd, sha, src, dest, keep):
@@ -842,8 +853,8 @@ def steer(repo, path, base, plug, sha=None):
         fetch(repo, path, base)
         sha = sh("git", "rev-parse", f"origin/{base}", cwd=path)
     org = org_of(repo)
-    md = blob(path, sha, "CLAUDE.md")
-    owf = workflow(blob(org[1], org[2], "workflow.json"), f"workflow.json in {org[0]}") if org else None
+    gf, md = guide(lambda f: blob(path, sha, f))
+    owf =workflow(blob(org[1], org[2], "workflow.json"), f"workflow.json in {org[0]}") if org else None
     wf = workflow(blob(path, sha, ".rookery/workflow.json"), f".rookery/workflow.json on {base}", owf)
     mates = []   # (repo, clone, sha) of each companion in `with`, at its own freshly fetched base
     for r in wf["with"]:
@@ -856,12 +867,13 @@ def steer(repo, path, base, plug, sha=None):
             raise RuntimeError(f"Rookery is still cloning {r}, which `with` names. Try again in a minute.")
         fetch(r, clone_dir(r), REPOS[r])
         mates.append((r, clone_dir(r), sh("git", "rev-parse", f"origin/{REPOS[r]}", cwd=clone_dir(r))))
-    mds = [blob(p, at, "CLAUDE.md") for _, p, at in mates]
+    mgs = [guide(lambda f, p=p, at=at: blob(p, at, f)) for _, p, at in mates]
+    mds = [t for _, t in mgs]
     for slot, s in slots(wf):
         if (size := len((md + "".join(mds) + s["instructions"]).encode())) > CLAUDE_MD_MAX:
-            also = (" and the companions' CLAUDE.md" if any(mds) else "") \
+            also = (" and the companions' CLAUDE.md or AGENTS.md" if any(mds) else "") \
                 + (f" plus the `{slot}` instructions in .rookery/workflow.json" if s["instructions"] else "")
-            raise RuntimeError(f"CLAUDE.md{also} on {base} is {size // 1024} KB; Rookery passes it to "
+            raise RuntimeError(f"{gf or 'CLAUDE.md'}{also} on {base} is {size // 1024} KB; Rookery passes it to "
                                f"the agent in one argument, which is capped at {CLAUDE_MD_MAX // 1024} KB. "
                                "Shorten it on the base branch, then comment again.")
     # one plugin per job (the CLI loads exactly one per --plugin-dir), so all in it is `rk:<name>`.
@@ -933,10 +945,11 @@ def steer(repo, path, base, plug, sha=None):
                     else f".rookery/workflow.json on {base}"
                 raise RuntimeError(f"{src}: `{slot}` names the {kind} `{missing[0]}`, and there is no "
                                    f"{kind} by that name.")
-    return {"sha": sha, "claude_md": md, "workflow": wf, "agents": agents, "agent_sources": by,
+    return {"sha": sha, "claude_md": md, "guide": gf, "workflow": wf, "agents": agents, "agent_sources": by,
             "sources": won, "skills": described, "org": org and {"repo": org[0], "sha": org[2]},
             "org_workflow": owf, "skipped": sorted(skipped),
-            "with": [{"repo": r, "base": REPOS[r], "sha": at_, "claude_md": m} for (r, _, at_), m in zip(mates, mds)]}
+            "with": [{"repo": r, "base": REPOS[r], "sha": at_, "claude_md": m, "guide": g}
+                     for (r, _, at_), (g, m) in zip(mates, mgs)]}
 
 
 def config_dir(repo):
@@ -1039,9 +1052,9 @@ def claude(c, prompt, key="plan", resume=False, slot="task", per_job=False, wt=N
     cmd += [f"--add-dir={w.absolute()}" for _, w in both]
     mds = {w["repo"]: w for w in a.get("with") or []}
     # the slot's instructions land after the persona, which --agent puts in the system prompt
-    rules = [f"Contents of CLAUDE.md (the repo's own instructions, from {c.base}):\n\n{a['claude_md']}"
-             if a.get("claude_md") else "",
-             *(f"Contents of CLAUDE.md in {m.repo} (a companion repo's own instructions, from {m.base}), for "
+    rules = [f"Contents of {a.get('guide') or 'CLAUDE.md'} (the repo's own instructions, from {c.base}):\n\n"
+             f"{a['claude_md']}" if a.get("claude_md") else "",
+             *(f"Contents of {mds[m.repo].get('guide') or 'CLAUDE.md'} in {m.repo} (a companion repo's own instructions, from {m.base}), for "
                f"its files only:\n\n{mds[m.repo]['claude_md']}" for m, _ in both if mds[m.repo]["claude_md"]),
              MEMORY_NOTE + a["memory"] if a.get("memory") else "",
              f"Instructions for this step (.rookery/workflow.json, from {c.base}):\n\n{s['instructions']}"
@@ -1148,9 +1161,9 @@ INTERRUPTED = ("Agent error: Rookery restarted while this job was running, so th
                "or mention @{} again to repeat the follow-up.").format(AGENT_USER)
 
 # what pin() reads from base: a PR that changes any of it steers Rookery once merged
-STEERING = (".rookery", ".claude", "CLAUDE.md")
-CONFIG_WARNING = ("> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/` or the root "
-                  "`CLAUDE.md`). Once merged, it steers how Rookery works on this repo.\n\n")
+STEERING = (".rookery", ".claude", *GUIDES)
+CONFIG_WARNING = ("> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/`, or the root "
+                  "`CLAUDE.md` or `AGENTS.md`). Once merged, it steers how Rookery works on this repo.\n\n")
 
 # after the prompt of every issue call, when `with` lists companions (claude())
 WITH_REPOS = prompt("with-repos")
@@ -1983,7 +1996,7 @@ STATS_TTL = 300
 _stats = {}   # (repo, days) -> (when, base sha, A and C). B is our own db, read fresh every time.
 
 
-def stats(repo, days=90):
+def stats(repo, days=30):
     """The portal's Stats tab for repo over the last `days`, or {"error"} while it is cloning.
     A hit skips the fetch as well as the GitHub calls: the numbers are up to STATS_TTL old."""
     base, path = REPOS[repo], clone_dir(repo)

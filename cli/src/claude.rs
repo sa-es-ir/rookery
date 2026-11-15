@@ -23,6 +23,8 @@ pub struct Job {
     pub run: u64,
     pub base: String,
     pub claude_md: String,
+    /// which root file claude_md came from (steer::GUIDES)
+    pub guide: String,
     pub memory: String,
     pub sources: std::collections::BTreeMap<String, String>,
     pub agents: std::collections::BTreeMap<String, crate::steer::Meta>,
@@ -60,10 +62,10 @@ impl Job {
         let plug = self.scratch.join("plugin");
         let s = crate::steer::steer(&r.root, base, sha, &crate::steer::rookery_home().join("defaults"), &plug)?;
         let (memory, said) = crate::memory::load(r, &s);
-        self.step("base", json!({"base": base, "sha": sha, "claude_md": s.claude_md.len(), "sources": s.sources,
+        self.step("base", json!({"base": base, "sha": sha, "claude_md": s.claude_md.len(), "guide": s.guide, "sources": s.sources,
                                  "agents": s.agent_sources, "memory": said}));
-        (self.base, self.claude_md, self.memory, self.sources, self.agents, self.plugin) =
-            (base.into(), s.claude_md, memory, s.sources, s.agents, Some(plug));
+        (self.base, self.claude_md, self.guide, self.memory, self.sources, self.agents, self.plugin) =
+            (base.into(), s.claude_md, s.guide, memory, s.sources, s.agents, Some(plug));
         Ok(s.workflow)
     }
 }
@@ -150,7 +152,8 @@ pub fn argv(job: &Job, prompt_: &str, key: &str, resume: bool, slot: &Value, per
     cmd.extend(job.add_dirs.iter().map(|d| format!("--add-dir={}", d.display())));
     let inst = slot["instructions"].as_str().unwrap_or("");
     let rules: Vec<String> = [
-        (!job.claude_md.is_empty()).then(|| format!("Contents of CLAUDE.md (the repo's own instructions, from {}):\n\n{}", job.base, job.claude_md)),
+        (!job.claude_md.is_empty()).then(|| format!("Contents of {} (the repo's own instructions, from {}):\n\n{}",
+            if job.guide.is_empty() { "CLAUDE.md" } else { &job.guide }, job.base, job.claude_md)),
         (!job.memory.is_empty()).then(|| prompt("memory-note") + &job.memory),
         (!inst.is_empty()).then(|| format!("Instructions for this step (.rookery/workflow.json, from {}):\n\n{inst}", job.base)),
     ].into_iter().flatten().collect();

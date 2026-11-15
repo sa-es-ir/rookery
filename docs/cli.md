@@ -153,7 +153,7 @@ Rookery keeps the key in `~/.rookery/config.json`. The key is not encrypted. `ro
 
 The CLI reads the same files as the server, from the last commit on the base branch:
 
-- `CLAUDE.md`
+- `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`
 - `.rookery/workflow.json`
 - `.rookery/agents/`
 - `.rookery/skills/` and `.claude/skills/`

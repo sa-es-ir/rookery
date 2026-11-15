@@ -189,6 +189,15 @@ fn blob(root: &Path, sha: &str, p: &str) -> String {
     git_text(root, &["cat-file", "blob", &format!("{sha}:{p}")]).unwrap_or_default()
 }
 
+/// a repo's own instructions at its root: CLAUDE.md, else AGENTS.md (the name other agents read)
+pub const GUIDES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
+
+/// (file, text) of the first of GUIDES that `read` finds non-empty, empty when none does
+/// (agent.py's guide(); fixtures/guide.json).
+pub fn guide(read: impl Fn(&str) -> String) -> (String, String) {
+    GUIDES.iter().map(|f| (f.to_string(), read(f))).find(|(_, t)| !t.is_empty()).unwrap_or_default()
+}
+
 /// (path relative to its source dir, bytes, executable?)
 type File = (String, Vec<u8>, bool);
 
@@ -250,6 +259,8 @@ fn put(dest: &Path, (rel, bytes, exec): &File) -> Result<(), String> {
 
 pub struct Steer {
     pub claude_md: String,
+    /// which of GUIDES `claude_md` came from, "" for neither
+    pub guide: String,
     pub workflow: Value,
     pub agents: BTreeMap<String, Meta>,
     pub agent_sources: BTreeMap<String, String>,
@@ -265,7 +276,7 @@ pub struct Steer {
 /// then the built-in agents, catalog and workflow.
 pub fn steer(root: &Path, base: &str, sha: &str, defaults: &Path, plug: &Path) -> Result<Steer, String> {
     let home = "~/.rookery/defaults";
-    let md = blob(root, sha, "CLAUDE.md");
+    let (gf, md) = guide(|f| blob(root, sha, f));
     let owf = match fs::read_to_string(defaults.join("workflow.json")) {
         Ok(t) => Some(workflow(t.trim(), &format!("workflow.json in {home}"), None)?),
         Err(_) => None,
@@ -276,8 +287,8 @@ pub fn steer(root: &Path, base: &str, sha: &str, defaults: &Path, plug: &Path) -
         let inst = s["instructions"].as_str().unwrap();
         if md.len() + inst.len() > max {
             let also = if inst.is_empty() { String::new() } else { format!(" plus the `{slot}` instructions in .rookery/workflow.json") };
-            return Err(format!("CLAUDE.md{also} on {base} is {} KB, over the {} KB Rookery passes to the agent. \
-                                Shorten it on {base}, then run again.", (md.len() + inst.len()) / 1024, max / 1024));
+            return Err(format!("{}{also} on {base} is {} KB, over the {} KB Rookery passes to the agent. \
+                                Shorten it on {base}, then run again.", if gf.is_empty() { "CLAUDE.md" } else { &gf }, (md.len() + inst.len()) / 1024, max / 1024));
         }
     }
     fs::create_dir_all(plug.join(".claude-plugin")).map_err(|e| e.to_string())?;
@@ -349,7 +360,7 @@ pub fn steer(root: &Path, base: &str, sha: &str, defaults: &Path, plug: &Path) -
             }
         }
     }
-    Ok(Steer { claude_md: md, workflow: wf, agents, agent_sources: by, sources: won })
+    Ok(Steer { claude_md: md, guide: gf, workflow: wf, agents, agent_sources: by, sources: won })
 }
 
 /// ~/.rookery (ROOKERY_HOME overrides it): the defaults layer and the worktrees.
@@ -368,6 +379,14 @@ mod tests {
     fn fixture(name: &str) -> Vec<Value> {
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures").join(name);
         serde_json::from_str(&fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn guide_fixtures() {
+        for f in fixture("guide.json") {
+            let got = guide(|p| f["files"][p].as_str().unwrap_or("").to_string());
+            assert_eq!(got, (f["file"].as_str().unwrap().into(), f["text"].as_str().unwrap().into()), "{}", f["why"]);
+        }
     }
 
     #[test]
@@ -424,7 +443,7 @@ mod tests {
         let sha = git_text(&repo, &["rev-parse", "HEAD"]).unwrap();
 
         let s = steer(&repo, "main", &sha, &defaults, &plug).unwrap();
-        assert_eq!(s.claude_md, "Use tabs.");
+        assert_eq!((s.claude_md.as_str(), s.guide.as_str()), ("Use tabs.", "CLAUDE.md"));
         let src: Vec<_> = s.sources.iter().map(|(k, v)| format!("{k}={v}")).collect();
         assert_eq!(src, ["house=~/.rookery/defaults", "repo-recon=.claude/skills", "systematic-debugging=catalog",
                          "verify=.rookery/skills"]);

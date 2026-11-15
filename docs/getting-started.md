@@ -24,6 +24,8 @@ Rookery reads the issue title, the issue body and the comments. Write the issue 
 - Say how to know that the change is correct.
 - Give file names, names of functions, or error messages if you know them.
 
+To get this shape on each issue, add the [issue template](issue-template.md) to your repository.
+
 ## 3. Run your first issue
 
 1. Add the `rookery:trigger` label to the issue.

@@ -14,7 +14,7 @@ use std::fs;
 use std::path::Path;
 
 /// what steers the agent; a branch that changes it says so (agent.py's STEERING)
-const STEERING: [&str; 3] = [".rookery", ".claude", "CLAUDE.md"];
+const STEERING: [&str; 4] = [".rookery", ".claude", crate::steer::GUIDES[0], crate::steer::GUIDES[1]];
 
 /// The server's approve phases: awaiting-approval, changes-wanted (all ticked: the checks and
 /// the review again) and error (resume at the first unticked task). `running`: another rookery

@@ -18,7 +18,7 @@ Rookery runs an AI agent on your code. These rules control what the agent can do
 
 ## What controls the agent
 
-Rookery reads `CLAUDE.md`, `.rookery/` and `.claude/skills/` from the base branch. It does not read them from the branch that the agent changes. Thus the agent cannot change its own instructions during a run.
+Rookery reads `CLAUDE.md` (or `AGENTS.md`), `.rookery/` and `.claude/skills/` from the base branch. It does not read them from the branch that the agent changes. Thus the agent cannot change its own instructions during a run.
 
 Rookery also blocks:
 

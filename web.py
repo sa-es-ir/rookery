@@ -159,12 +159,15 @@ JOB = """SELECT id, repo, n, act, COALESCE(title, (SELECT title FROM jobs t WHER
 
 
 def summary(row, steps):
-    """A job plus what its steps say: the task it reached, its cost, its last error."""
+    """A job plus what its steps say: the task it reached, its cost, its last error, the last
+    phase label it set."""
     run = dict(zip(("id", "repo", "n", "act", "title", "started", "ended", "status"), row))
-    run.update(task=None, usd=0.0, error=None)
+    run.update(task=None, usd=0.0, error=None, phase=None)
     for what, d in steps:
         if what == "task":
             run["task"] = d
+        elif what == "phase":
+            run["phase"] = d["label"]
         elif what == "claude":
             run["usd"] = round(run["usd"] + d.get("usd", 0), 4)
         elif what == "error":
@@ -222,7 +225,8 @@ def workflow(s, repo):
     wf, owf = got["workflow"], got["org_workflow"] or {**agent.WORKFLOW, "after": []}
     # which layer set it: the repo's own workflow.json, its owner's .rookery, or the built-in
     origin = lambda mine, owners, builtin: "repo" if mine != owners else "org" if owners != builtin else "built-in"
-    return {**out, "sha": got["sha"], "claude_md": len(got["claude_md"].encode()), "org": got["org"],
+    return {**out, "sha": got["sha"], "claude_md": len(got["claude_md"].encode()),
+            "guide": got.get("guide") or "CLAUDE.md", "org": got["org"],
             "slots": {k: {**wf[k], "model": model(wf[k]["agent"]), "from": origin(wf[k], owf[k], v)}
                       for k, v in agent.WORKFLOW.items()},
             "after": [{**v, "model": model(v["agent"]), "from": origin(wf["after"], owf["after"], [])}
@@ -370,7 +374,8 @@ def route(method, url, headers, body=b""):
                 con.execute("DELETE FROM sessions WHERE id = ?", (digest(s["sid"]),))
             return 204, [cookie("rookery_session", "", 0)], b""
         if method == "GET" and path == "/api/me":
-            return js(200, {"login": s["login"], "csrf": s["csrf"], "app": agent.ME.removesuffix("[bot]")})
+            return js(200, {"login": s["login"], "csrf": s["csrf"], "app": agent.ME.removesuffix("[bot]"),
+                          "agent": agent.AGENT_USER})
         if method == "GET" and path == "/api/repos":
             return js(200, repos(s))
         if method == "GET" and (m := re.fullmatch(r"/api/repos/([\w.-]+/[\w.-]+)/workflow", path)):
@@ -379,7 +384,7 @@ def route(method, url, headers, body=b""):
         if method == "GET" and (m := re.fullmatch(r"/api/repos/([\w.-]+/[\w.-]+)/stats", path)):
             if m.group(1) not in visible(s):   # read-only, but another tenant's numbers are theirs
                 return js(404, {"error": "no such repo"})
-            days = urllib.parse.parse_qs(u.query).get("days", ["90"])[0]
+            days = urllib.parse.parse_qs(u.query).get("days", ["30"])[0]
             if days not in ("30", "90", "365"):
                 return js(400, {"error": "days: 30, 90 or 365"})
             return js(200, agent.stats(m.group(1), int(days)))

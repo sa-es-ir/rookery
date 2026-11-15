@@ -340,7 +340,8 @@ token. `auth(repo)` turns it into an `env=` for one `gh`/`git` call — `GH_TOKE
   connectors of the account the CLI is logged in with reach every tenant's agent (verified by a spike).
 - **What steers the agent is read from base, once per job, never the worktree.** Every
   plan/reply/implement job runs `pin()` first: `git fetch origin <base>`, then root
-  `CLAUDE.md` (→ `--append-system-prompt`, over 64 KB fails the job), `.rookery/workflow.json`,
+  `CLAUDE.md`, else root `AGENTS.md` (`guide()`, `fixtures/guide.json`; the `base` step logs which
+  as `guide`) (→ `--append-system-prompt`, over 64 KB fails the job), `.rookery/workflow.json`,
   `.rookery/skills`, `.claude/skills` and `.rookery/agents` (→ a per-job `--plugin-dir` with only `skills/` and
   `agents/`, all `rk:<name>`, removed by `finish()`, cleared at startup) at that sha, logged as
   the `base` step. `--setting-sources user` keeps the CLI from loading them, or the repo's

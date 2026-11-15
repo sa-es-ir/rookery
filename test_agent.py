@@ -30,6 +30,8 @@ for f in fixture("questions.json"):   # the comment never shows the picker's JSO
     assert agent.unasked(f["text"]) == f["out"], f["why"]
 for f in fixture("format.json"):   # the prompts are str.format templates: the CLI's renderer must agree
     assert f["template"].format(**f["args"]) == f["out"], f["why"]
+for f in fixture("guide.json"):   # the root instructions: CLAUDE.md, else AGENTS.md
+    assert agent.guide(lambda p: f["files"].get(p, "")) == (f["file"], f["text"]), f["why"]
 
 # STATUS marker is parsed, never inferred; the rest is the comment body
 for f in fixture("marker.json"):
@@ -708,6 +710,16 @@ agent.memory_file("o/r").write_text("n" * (64 * 1024 - 5), encoding="utf-8")
 sysp, base_ = pinned()
 assert "Notes Rookery kept" not in sysp and base_["memory"].startswith("left out"), "over 64 KB: left out, never fatal"
 agent.memory_file("o/r").unlink()
+
+# AGENTS.md steers when CLAUDE.md is absent; a file that wins is named in the prompt and the log
+merge({"CLAUDE.md": None, "AGENTS.md": "Use spaces.\n"})
+sysp, base_ = pinned()
+assert "Contents of AGENTS.md (the repo's own instructions" in sysp and "Use spaces." in sysp, sysp
+assert base_["guide"] == "AGENTS.md", base_
+merge({"CLAUDE.md": "Use tabs.\n"})   # both: CLAUDE.md wins
+sysp, base_ = pinned()
+assert "Contents of CLAUDE.md" in sysp and "Use spaces." not in sysp and base_["guide"] == "CLAUDE.md", sysp
+merge({"AGENTS.md": None})
 
 # .rookery/workflow.json on base: slots name skills and add instructions; agents are plugin agents
 merge({".rookery/workflow.json": json.dumps({
@@ -1616,6 +1628,7 @@ me = body(req("GET", "/api/me", sid=sid))
 for repo in ("o/r", "o/other"):
     rc = agent.Ctx(repo, 4, Path("."), "main")
     agent.begin(rc, "plan", "Add a thing")
+    agent.step(repo, "phase", label="rookery:planning")
     agent.step(repo, "task", i=9, of=12, text="wire it")
     agent.step(repo, "claude", key="task-8", status="failed", usd=0.25)
     agent.step(repo, "error", message="task 9 (wire it) reported failed")
@@ -1626,10 +1639,12 @@ mine, theirs = ids["o/r"], ids["o/other"]
 listed = body(req("GET", "/api/runs", sid=sid))["runs"]
 assert [(r["repo"], r["status"], r["task"]["i"], r["task"]["of"], r["usd"]) for r in listed] == \
     [("o/r", "failed", 9, 12, 0.25)], listed
+assert listed[0]["phase"] == "rookery:planning", "the last label the run set, for the portal's plain name"
+assert me["agent"] == agent.AGENT_USER, "the portal names the account to mention for a review"
 assert body(req("GET", "/api/runs?repo=o/other", sid=sid))["runs"] == []
 assert req("GET", f"/api/runs/{theirs}", sid=sid)[0] == 404, "another tenant's run looks like no run"
 one = body(req("GET", f"/api/runs/{mine}", sid=sid))
-assert one["title"] == "Add a thing" and [s["what"] for s in one["steps"]] == ["task", "claude", "error"]
+assert one["title"] == "Add a thing" and [s["what"] for s in one["steps"]] == ["phase", "task", "claude", "error"]
 
 # workflow: agent.steer() — what pin() runs at job start — into a throwaway dir; an unseen repo is a 404
 assert req("GET", "/api/repos/o/other/workflow", sid=sid)[0] == 404, "another tenant's personas stay theirs"
@@ -1727,8 +1742,8 @@ agent.api = lambda m, p, b: {"stargazers_count": 3, "forks_count": 1, "open_issu
 raw = req("GET", "/api/repos/o/r/stats", sid=sid)
 st = json.loads(raw[2])
 assert raw[0] == 200 and b"example.com" not in raw[2], "names only, never emails"
-assert (st["days"], st["commits"], st["authors"], st["added"], st["removed"]) == (90, 3, 2, 5, 0), st
-assert st["unit"] == "week" and len(st["trend"]) == 13 and [t["commits"] for t in st["trend"][-3:]] == [1, 1, 1]
+assert (st["days"], st["commits"], st["authors"], st["added"], st["removed"]) == (30, 3, 2, 5, 0), st
+assert st["unit"] == "week" and len(st["trend"]) == 5 and [t["commits"] for t in st["trend"][-3:]] == [1, 1, 1]
 assert [(a["name"], a["commits"]) for a in st["top_authors"]] == [("ann", 2), ("bob", 1)]
 assert [(f["path"], f["churn"]) for f in st["top_files"]] == [("a.py", 4), ("b.py", 1), ("logo.png", 0)], \
     "a binary file counts 0 lines"
