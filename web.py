@@ -15,6 +15,7 @@ it or changing its repos lands back here signed in with the new list.
 import collections
 import hashlib
 import hmac
+import html
 import json
 import mimetypes
 import os
@@ -343,6 +344,24 @@ def install_url():
     """Where this instance's own App is installed: a self-hosted one links to its own App."""
     return f"https://github.com/apps/{agent.ME.removesuffix('[bot]')}/installations/new"
 
+def doc_page(name):
+    """/docs/<name>: ui/docs.html with that page's title, description and canonical URL, and its
+    markdown inline, so each docs page is its own URL to a search engine, readable without JS."""
+    src = (DOCS / f"{name}.md").read_text(encoding="utf-8")
+    title = m[1] if (m := re.search(r"^# (.+)", src, re.M)) else name
+    # the first plain paragraph, markdown marks dropped, cut near the 160 characters a result shows
+    para = next((p for p in re.split(r"\n\s*\n", src)
+                 if p.strip() and not re.match(r"\s*(#|```|\||[-*] |\d+\. )", p)), title)
+    desc = re.sub(r"`|\*\*|\[([^\]]+)\]\([^)]*\)", lambda m: m[1] or "", " ".join(para.split()))
+    if len(desc) > 160:
+        desc = desc[:157].rsplit(" ", 1)[0] + "…"
+    page = (UI / "docs.html").read_text(encoding="utf-8")
+    for k, v in (("%TITLE%", f"Rookery — {title}"), ("%DESC%", desc),
+                 ("%URL%", f"{PUBLIC_URL}/docs/{name}"), ("%MD%", src)):  # %MD% last: the text may hold the others
+        page = page.replace(k, html.escape(v))
+    return page
+
+
 def route(method, url, headers, body=b""):
     """-> (status, [(header, value)], body). The webhook (POST /) is not here: see Handler."""
     u = urllib.parse.urlsplit(url)
@@ -529,13 +548,25 @@ def route(method, url, headers, body=b""):
             return js(202, {"cancelled": r["id"]})
         return js(404, {"error": "no such endpoint"})
 
+    if method == "GET" and path in ("/docs", "/docs.html"):
+        return 301, [("Location", "/docs/overview")], b""
+    if method == "GET" and (m := re.fullmatch(r"/docs/([\w-]+)", path)) and (DOCS / f"{m.group(1)}.md").is_file():
+        return 200, [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-cache")], \
+            doc_page(m.group(1)).encode()
+    if method == "GET" and path == "/robots.txt":
+        return text(200, f"User-agent: *\nDisallow: /api/\nDisallow: /auth/\n\nSitemap: {PUBLIC_URL}/sitemap.xml\n")
+    if method == "GET" and path == "/sitemap.xml":
+        urls = ["/", "/about.html"] + [f"/docs/{p.stem}" for p in sorted(DOCS.glob("*.md"))]
+        return 200, [("Content-Type", "application/xml")], (
+            '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + "".join(f"<url><loc>{PUBLIC_URL}{u}</loc></url>\n" for u in urls) + "</urlset>\n").encode()
     if method == "GET" and (m := re.fullmatch(r"/docs/([\w-]+\.md)", path)) and (DOCS / m.group(1)).is_file():
         return 200, [("Content-Type", "text/markdown; charset=utf-8"), ("Cache-Control", "no-cache")], \
             (DOCS / m.group(1)).read_bytes()
     if method == "GET":
         name = "index.html" if path == "/" else path[1:]
         # a flat whitelist of ui/ files: no subdirectories, so no way out of ui/
-        if re.fullmatch(r"[\w-]+\.(html|css|png|js)", name) and (UI / name).is_file():
+        if re.fullmatch(r"[\w-]+\.(html|css|png|jpg|js)", name) and (UI / name).is_file():
             kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
             return 200, [("Content-Type", kind), ("Cache-Control", "no-cache")], (UI / name).read_bytes()
     return text(404, "not found")
@@ -544,6 +575,9 @@ def route(method, url, headers, body=b""):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.reply(self.safe("GET"))
+
+    def do_HEAD(self):  # crawlers and link checkers ask HEAD first; without it they get a 501
+        self.reply(self.safe("GET"), head=True)
 
     def do_DELETE(self):
         self.reply(self.safe("DELETE"))
@@ -574,14 +608,15 @@ class Handler(BaseHTTPRequestHandler):
             log(f"{method} {urllib.parse.urlsplit(self.path).path} failed: {e}")
             return text(500, "internal error")
 
-    def reply(self, res):
+    def reply(self, res, head=False):
         code, headers, body = res
         self.send_response(code)
         for k, v in HEADERS + headers:
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if not head:
+            self.wfile.write(body)
 
     def log_message(self, *a):
         pass

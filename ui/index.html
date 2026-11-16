@@ -2,13 +2,22 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rookery — the agent plans, you approve, it never merges</title>
-<meta name="description" content="Label a GitHub issue. Rookery writes a plan and waits for a person with write access to approve it. Then it makes one commit for each task and opens a draft pull request. It never merges and never pushes to your base branch.">
+<title>Rookery — AI agent that turns GitHub issues into pull requests</title>
+<meta name="description" content="Rookery is an AI coding agent for GitHub. Label an issue, approve its plan, and get a draft pull request with one commit per task. It never merges.">
+<link rel="canonical" href="https://rookery.run/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rookery">
 <meta property="og:url" content="https://rookery.run/">
-<meta property="og:title" content="Rookery — the agent plans, you approve, it never merges">
-<meta property="og:description" content="Label a GitHub issue. Rookery writes a plan and waits for a person with write access to approve it. Then it makes one commit for each task and opens a draft pull request. It never merges and never pushes to your base branch.">
+<meta property="og:title" content="Rookery — AI agent that turns GitHub issues into pull requests">
+<meta property="og:description" content="Rookery is an AI coding agent for GitHub. Label an issue, approve its plan, and get a draft pull request with one commit per task. It never merges.">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [
+  {"@type": "WebSite", "name": "Rookery", "url": "https://rookery.run/"},
+  {"@type": "SoftwareApplication", "name": "Rookery", "url": "https://rookery.run/",
+   "applicationCategory": "DeveloperApplication", "operatingSystem": "Linux, macOS, Windows",
+   "description": "Rookery is an AI coding agent for GitHub. Label an issue, approve its plan, and get a draft pull request with one commit per task. It never merges.", "image": "https://rookery.run/og.png",
+   "sameAs": "https://github.com/sa-es-ir/rookery"}]}
+</script>
 <meta property="og:image" content="https://rookery.run/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -17,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="icon" href="rookery.png">
+<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="styles.css">
 <style>
 /* nav */
@@ -169,22 +178,22 @@ footer .links a:hover{color:#fff}
 </style>
 
 <header class="nav"><div class="wrap">
-  <a class="logo" href="index.html"><span class="mark"><img src="rookery.png" alt=""></span>rookery</a>
+  <a class="logo" href="/"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</a>
   <nav>
     <a href="#how">How it works</a>
     <a href="#invariants">Guarantees</a>
     <a href="#refusals">What it won't do</a>
-    <a href="docs.html">Docs</a>
-    <a href="about.html">About</a>
+    <a href="/docs/overview">Docs</a>
+    <a href="/about.html">About</a>
   </nav>
   <div class="right">
-    <a class="cta" href="portal.html">Open portal</a>
+    <a class="cta" href="/portal.html">Open portal</a>
   </div>
 </div></header>
 
 <section class="hero"><div class="wrap">
   <div class="crest">
-    <span class="mark"><img src="rookery.png" alt="Rookery"></span>
+    <span class="mark"><img src="/rookery.jpg" alt="Rookery"></span>
   </div>
   <div class="copy">
     <h1>Label the issue.<br>Approve the plan.<br><em>Review the pull request.</em></h1>
@@ -192,7 +201,7 @@ footer .links a:hover{color:#fff}
       writes a plan you sign off on, then works the task list one task at a time and opens a
       draft pull request. It never merges. That part is still yours.</p>
     <div class="actions">
-      <a class="cta" href="portal.html">Open portal</a>
+      <a class="cta" href="/portal.html">Open portal</a>
     </div>
     <p class="fine">Free while in beta, with your own model key. Organisation keys come next.</p>
     <div class="eyebrow">Or the local CLI</div>
@@ -204,7 +213,7 @@ footer .links a:hover{color:#fff}
       </div>
       <code id="cmd">curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sa-es-ir/rookery/releases/latest/download/rookery-cli-installer.sh | sh</code>
     </div>
-    <p class="fine">Runs on your computer. No GitHub App, no account. <a class="more" href="docs.html#cli">CLI docs</a></p>
+    <p class="fine">Runs on your computer. No GitHub App, no account. <a class="more" href="/docs/cli">CLI docs</a></p>
   </div>
 
   <article class="issue" aria-label="Example issue, running">
@@ -270,18 +279,18 @@ footer .links a:hover{color:#fff}
       <h3>Your approval is read, not judged</h3>
       <p>The word is matched against a pattern, and the author must have write access on that
         repository. No model decides whether you meant yes, and the bot is filtered out so it can't approve itself.</p>
-      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+      <a class="more" href="/docs/safety">How it is enforced</a></div>
     <div class="card"><div class="eyebrow">Authorship</div>
       <h3>One commit per approved task</h3>
       <p>Rookery ticks the checkbox and writes the commit, one for each task. Task sessions
         run with <code>git push</code> and <code>gh</code> denied outright, so the agent
         cannot publish.</p>
-      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+      <a class="more" href="/docs/safety">How it is enforced</a></div>
     <div class="card"><div class="eyebrow">Limits</div>
       <h3>A daily limit, checked before every call</h3>
       <p>Each repository has a limit of model calls and of dollars for each day. Rookery
         checks it before each call, and a run that reaches it stops with its work committed.</p>
-      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+      <a class="more" href="/docs/safety">How it is enforced</a></div>
     <div class="card"><div class="eyebrow">Cost</div>
       <h3>Task 15 costs what task 1 did</h3>
       <p>Every task gets its own session, so context never snowballs across a long issue.
@@ -306,10 +315,10 @@ footer .links a:hover{color:#fff}
   <div class="refuse">
     <div><span class="no">never</span><b>Push to your base branch</b>
       <p>Checked before every push. Branch protection is the backstop, not the guard.</p>
-      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+      <a class="more" href="/docs/safety">How it is enforced</a></div>
     <div><span class="no">never</span><b>Merge anything</b>
       <p>The output is a draft pull request. A human merges, every time.</p>
-      <a class="more" href="docs.html#safety">How it is enforced</a></div>
+      <a class="more" href="/docs/safety">How it is enforced</a></div>
     <div><span class="no">never</span><b>Act on an unsigned webhook</b>
       <p>The signature is verified first, and repositories without the App installed are dropped.</p></div>
     <div><span class="no">never</span><b>Guess at a result</b>
@@ -322,22 +331,22 @@ footer .links a:hover{color:#fff}
   <p>Install the GitHub App on the repos you want covered, steer each one with
     <code>.rookery/workflow.json</code>, and watch every run from one place.</p>
   <div class="actions">
-    <a class="cta" href="portal.html">Open portal</a>
+    <a class="cta" href="/portal.html">Open portal</a>
   </div>
 </section></div>
 
 <footer><div class="wrap">
   <div>
-    <a class="logo" href="index.html"><span class="mark"><img src="rookery.png" alt=""></span>rookery</a>
+    <a class="logo" href="/"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</a>
     <p>An orchestrator for coding agents. It runs your issues; it never merges them.</p>
   </div>
   <div class="links">
-    <a href="portal.html">Portal</a>
+    <a href="/portal.html">Portal</a>
     <a href="#how">How it works</a>
-    <a href="docs.html">Docs</a>
-    <a href="docs.html#cli">CLI</a>
-    <a href="about.html">About</a>
-    <a href="about.html#contact">Contact</a>
+    <a href="/docs/overview">Docs</a>
+    <a href="/docs/cli">CLI</a>
+    <a href="/about.html">About</a>
+    <a href="/about.html#contact">Contact</a>
     <a href="https://github.com/sa-es-ir/rookery">Source</a>
   </div>
 </div></footer>

@@ -2,13 +2,14 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rookery — Docs</title>
-<meta name="description" content="How Rookery works: setup, the issue workflow, configuration and limits.">
+<title>%TITLE%</title>
+<meta name="description" content="%DESC%">
+<link rel="canonical" href="%URL%">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Rookery">
-<meta property="og:url" content="https://rookery.run/docs.html">
-<meta property="og:title" content="Rookery — Docs">
-<meta property="og:description" content="How Rookery works: setup, the issue workflow, configuration and limits.">
+<meta property="og:url" content="%URL%">
+<meta property="og:title" content="%TITLE%">
+<meta property="og:description" content="%DESC%">
 <meta property="og:image" content="https://rookery.run/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -17,8 +18,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="icon" href="rookery.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="/styles.css">
 <style>
 /* nav — same bar as index.html */
 .nav{height:66px;border-bottom:1px solid var(--smoke);position:sticky;top:0;background:var(--void);z-index:30}
@@ -69,26 +70,26 @@
 </style>
 
 <header class="nav"><div class="wrap">
-  <a class="logo" href="index.html"><span class="mark"><img src="rookery.png" alt=""></span>rookery</a>
+  <a class="logo" href="/"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</a>
   <nav>
-    <a href="index.html#how">How it works</a>
-    <a href="index.html#invariants">Guarantees</a>
-    <a href="index.html#refusals">What it won't do</a>
-    <a class="on" href="docs.html">Docs</a>
-    <a href="about.html">About</a>
+    <a href="/#how">How it works</a>
+    <a href="/#invariants">Guarantees</a>
+    <a href="/#refusals">What it won't do</a>
+    <a class="on" href="/docs/overview">Docs</a>
+    <a href="/about.html">About</a>
   </nav>
   <div class="right">
     <a class="frost" href="https://github.com/sa-es-ir/rookery">GitHub</a>
-    <a class="cta" href="portal.html">Open portal</a>
+    <a class="cta" href="/portal.html">Open portal</a>
   </div>
 </div></header>
 
 <main class="wrap docs">
   <nav class="toc" id="toc" aria-label="Docs pages"></nav>
-  <article class="md" id="page"></article>
+  <article class="md" id="page">%MD%</article>
 </main>
 
-<script src="flow.js"></script>
+<script src="/flow.js"></script>
 <script>
 // Pages live in docs/<name>.md and are served by web.py at /docs/<name>.md.
 const PAGES = [["overview", "Overview"], ["getting-started", "Getting started"],
@@ -99,7 +100,7 @@ const PAGES = [["overview", "Overview"], ["getting-started", "Getting started"],
 // Every bit of source text goes through esc() before it becomes markup.
 const esc = s => s.replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 // x.md is another docs page; http(s) and same-site paths pass; anything else (javascript:) goes nowhere
-const href = u => /^[\w-]+\.md$/.test(u) ? "#" + u.slice(0, -3) : /^(https?:\/\/|\/)/.test(u) ? u : "#";
+const href = u => /^[\w-]+\.md$/.test(u) ? "/docs/" + u.slice(0, -3) : /^(https?:\/\/|\/)/.test(u) ? u : "#";
 const inline = s => s.split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p) ? `<code>${esc(p.slice(1, -1))}</code>`
   : esc(p).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*\s][^*]*)\*/g, "<i>$1</i>")
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => `<a href="${href(u)}">${t}</a>`)).join("");
@@ -144,19 +145,15 @@ function md(src) {
 const toc = document.getElementById("toc"), page = document.getElementById("page");
 for (const [name, title] of PAGES) {
   const a = document.createElement("a");
-  a.href = "#" + name; a.textContent = title; a.dataset.name = name;
+  a.href = "/docs/" + name; a.textContent = title; a.dataset.name = name;
   toc.append(a);
 }
 
-async function show() {
-  const name = PAGES.some(([n]) => n === location.hash.slice(1)) ? location.hash.slice(1) : PAGES[0][0];
-  for (const a of toc.children) a.classList.toggle("on", a.dataset.name === name);
-  const r = await fetch(`/docs/${name}.md`);
-  page.innerHTML = r.ok ? md(await r.text()) : "<p>This page is not available.</p>";
-  page.querySelectorAll("[data-flow]").forEach(d => Flow.draw(d, Flow.SPECS[d.dataset.flow]));
-  document.title = `Rookery — ${PAGES.find(([n]) => n === name)[1]}`;
-  scrollTo(0, 0);
-}
-addEventListener("hashchange", show);
-show();
+// web.py serves /docs/<name> with the page's markdown inside #page (crawlers read it as is);
+// an old docs.html#<name> link lands on /docs/overview#<name>, so hop to the page it named
+const name = location.pathname.split("/")[2], hop = location.hash.slice(1);
+if (hop !== name && PAGES.some(([n]) => n === hop)) location.replace("/docs/" + hop);
+for (const a of toc.children) a.classList.toggle("on", a.dataset.name === name);
+page.innerHTML = md(page.textContent);
+page.querySelectorAll("[data-flow]").forEach(d => Flow.draw(d, Flow.SPECS[d.dataset.flow]));
 </script>

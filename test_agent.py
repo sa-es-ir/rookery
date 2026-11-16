@@ -1932,6 +1932,17 @@ for bad in ("/docs/../agent.py", "/docs/%2e%2e/CLAUDE.md", "/docs/nope.md", "/do
 import re  # noqa: E402
 for name in re.findall(r'\["([\w-]+)", "', (agent.HERE / "ui" / "docs.html").read_text(encoding="utf-8")):
     assert req("GET", f"/docs/{name}.md")[0] == 200, name
+    assert f"<loc>{web.PUBLIC_URL}/docs/{name}</loc>" in req("GET", "/sitemap.xml")[2].decode(), name
+# SEO: each docs page is its own URL with its own title, canonical link and text; old links redirect
+code, _, page = req("GET", "/docs/workflow")
+page = page.decode()
+assert code == 200 and "<title>Rookery — Workflow</title>" in page, page[:300]
+assert f'<link rel="canonical" href="{web.PUBLIC_URL}/docs/workflow">' in page
+assert "# Workflow" in page and not re.search(r"%(TITLE|DESC|URL|MD)%", page)
+assert re.search(r'name="description" content="[^"]{20,160}"', page)
+assert req("GET", "/docs.html")[0] == 301 and dict(req("GET", "/docs")[1])["Location"] == "/docs/overview"
+assert req("GET", "/docs/nope")[0] == 404
+assert b"Sitemap: " in req("GET", "/robots.txt")[2]
 
 
 # the webhook over a real socket: HMAC first, 204 before any work, then enqueue

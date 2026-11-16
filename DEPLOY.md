@@ -64,7 +64,7 @@ under uid 0, which is what `agent.py` uses.
 scp agent.py web.py test_agent.py root@SERVER_IP:/opt/rookery/
 scp -r agents skills docs root@SERVER_IP:/opt/rookery/
 ssh root@SERVER_IP mkdir -p /opt/rookery/ui
-scp ui/index.html ui/portal.html ui/docs.html ui/styles.css ui/flow.js ui/rookery.png root@SERVER_IP:/opt/rookery/ui/
+scp ui/index.html ui/portal.html ui/docs.html ui/styles.css ui/flow.js ui/rookery.jpg ui/favicon.png ui/about.html ui/og.png root@SERVER_IP:/opt/rookery/ui/
 scp .env root@SERVER_IP:/opt/rookery/
 scp path/to/your-app.private-key.pem root@SERVER_IP:/opt/rookery/app.pem
 scp ~/.claude/.credentials.json root@SERVER_IP:/home/rookery/.claude/.credentials.json

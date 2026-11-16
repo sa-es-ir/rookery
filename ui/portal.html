@@ -2,11 +2,12 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <title>Rookery portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="icon" href="rookery.png">
+<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="styles.css">
 <style>
 /* minmax(0,…) so the repo strip's scroll width can't widen the page; start so rows don't stretch */
@@ -431,7 +432,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
 
 <div class="gate" id="gate" hidden>
   <div class="box">
-    <div class="logo"><span class="mark"><img src="rookery.png" alt=""></span>rookery</div>
+    <div class="logo"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</div>
     <h1>Watch your runs.</h1>
     <p>Sign in with the GitHub account that installed Rookery. You'll see the repos in your own
       installations — nothing else.</p>
@@ -442,7 +443,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
 
 <div class="shell" id="app" hidden>
   <aside class="side">
-    <a class="logo" href="index.html"><span class="mark"><img src="rookery.png" alt=""></span>rookery</a>
+    <a class="logo" href="/"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</a>
     <div class="pick">
       <h4>Repos <span title="Claude calls today (UTC), of the repo's daily cap">runs today</span></h4>
       <nav class="repos" id="repos"></nav>
@@ -455,8 +456,8 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
     </nav>
     <nav class="menu" aria-label="Help">
       <h4>Help</h4>
-      <a href="docs.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>Docs</a>
-      <a href="about.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</a>
+      <a href="/docs/overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>Docs</a>
+      <a href="/about.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</a>
       <a href="https://github.com/sa-es-ir/rookery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>GitHub</a>
     </nav>
     <div class="bottom"><span>@<b id="who"></b></span><button class="link" id="out">Sign out</button></div>
@@ -482,7 +483,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
         Select a run to see its log, step by step.</p>
       <p class="tip" id="list-tip" hidden><b>To start a run,</b> add the label <span class="mono">rookery:trigger</span> to an
         issue on GitHub. Rookery posts a plan there. Comment <span class="mono">approve</span> on the issue, and it writes the
-        code and opens a draft pull request. <a href="docs.html#getting-started">Getting started</a></p>
+        code and opens a draft pull request. <a href="/docs/getting-started">Getting started</a></p>
       <div class="runs" id="runs"></div>
     </section>
 
@@ -490,7 +491,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
       <p class="intro">What Rookery does on each issue in this repo, stage by stage. Each stage has an
         <b>agent</b>, which does the work, and can have <b>skills</b>, the how-to guides that the agent follows.
         The defaults work as they are: change them only if you want to.
-        <a class="link" href="docs.html#configuration">How the workflow works</a></p>
+        <a class="link" href="/docs/configuration">How the workflow works</a></p>
       <ol class="how">
         <li><span><b>Drag</b> an agent or a skill from the shelf onto a stage.</span></li>
         <li><span><b>Check</b> the bar that shows at the bottom of the page.</span></li>
@@ -519,7 +520,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
 
     <section class="view" id="keys" hidden>
       <p class="intro">Add your own API key, and Rookery uses it for every run on the repos of your own GitHub
-        account. <a class="link" href="docs.html#keys">How keys work</a></p>
+        account. <a class="link" href="/docs/keys">How keys work</a></p>
       <ul class="tip">
         <li>The <b>selected</b> key pays for the runs, and its provider receives your code.</li>
         <li>Rookery keeps each key encrypted, uses it only for your runs, and never shows it again.</li>
@@ -611,12 +612,12 @@ function starts(repo){
     card('Plan an issue', ['Rookery reads the issue and posts a plan. It writes no code until you comment ',
         h('span', {class: 'mono'}, 'approve'), '.'],
       h('a', {class: 'cta', href: tryIt(repo), ...out}, 'Try it on ' + repo),
-      h('a', {class: 'link', href: '/docs.html#issue-template'}, 'Issue template')),
+      h('a', {class: 'link', href: '/docs/issue-template'}, 'Issue template')),
     card('Review a PR', ['On an open pull request, comment ', h('span', {class: 'mono'}, '@' + state.me.agent),
         ' or add the label ', h('span', {class: 'mono'}, 'rookery:pr-review'), '. Rookery posts one review. It changes nothing.'],
       h('a', {class: 'ghost', href: 'https://github.com/' + repo + '/pulls', ...out}, 'Open pull requests')),
     card('Try the CLI', ['The same flow on a repo on your computer. No GitHub App and no account. It never pushes.'],
-      h('a', {class: 'ghost', href: '/docs.html#cli'}, 'Install the CLI')));
+      h('a', {class: 'ghost', href: '/docs/cli'}, 'Install the CLI')));
 }
 
 function progress(r){
