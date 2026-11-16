@@ -36,7 +36,7 @@ If `CLAUDE.md`, the notes and the instructions are more than 64 KB together, Roo
 
 ## See and clear the notes
 
-In the portal, open a repository and select **Workflow**. The **Repo notes** card shows the notes and the run that wrote them.
+In the portal, open a repository and select **Settings**. The **Repo notes** card shows the notes and the run that wrote them.
 
 To delete the notes, select **Clear notes**. You must have write access to the repository. The next run starts with no notes.
 

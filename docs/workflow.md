@@ -28,7 +28,7 @@ The plan agent reads the issue and the code. It writes three files:
 
 Rookery keeps these files on its server, next to the issue's worktree. Rookery does not commit them, and the plan agent can change nothing in the worktree. Rookery deletes the files when the pull request closes. Rookery reverts any change that the plan agent makes in the worktree.
 
-To put the files in your repository, clear **Keep plans out of the repo** in the portal (Workflow tab, Repo settings). This setting is on by default. When it is off, the plan agent writes the files in `agent-plans/<n>/`, and Rookery commits them with each task:
+To put the files in your repository, clear **Keep plans out of the repo** in the portal (Settings tab, Repo settings). This setting is on by default. When it is off, the plan agent writes the files in `agent-plans/<n>/`, and Rookery commits them with each task:
 
 ```
 feature/issue-<n>
@@ -127,7 +127,7 @@ Rookery can review a pull request that it did not write. Ask for the review in o
 
 Only a person with write, maintain or admin access can ask for a review. A review uses the daily limit of the repository, the same as other runs.
 
-To review each new pull request, set **Review every new pull request** in the portal (Workflow tab, Repo settings). This setting is off by default. When it is on, Rookery reviews a pull request one time when someone opens it. Rookery does not review its own pull requests or pull requests from forks. To get a review again, use one of the ways in the table.
+To review each new pull request, set **Review every new pull request** in the portal (Settings tab, Repo settings). This setting is off by default. When it is on, Rookery reviews a pull request one time when someone opens it. Rookery does not review its own pull requests or pull requests from forks. To get a review again, use one of the ways in the table.
 
 Rookery ignores a mention in a quote (`> …`) or in code. Thus a reply that quotes an earlier request does not start a second review.
 

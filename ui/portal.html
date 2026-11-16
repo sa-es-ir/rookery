@@ -21,17 +21,36 @@
   .side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:12px 16px;
     border-right:0;border-bottom:1px solid var(--smoke)}
   .side .pick{order:1;flex:1 1 100%;min-width:0}
-  .side h4,.side .bottom>span{display:none}
+  .shell .side h4,.side .bottom>span,.side .menu svg{display:none}   /* .shell: outranks the desktop rules below */
   .side .repos{display:none}
   .side .mpick{display:block}
-  .shell .side .bottom{margin:0 0 0 auto;padding:0;border:0}   /* .shell: outranks the desktop rule below */
-  .side .bottom .link{padding:8px 0}
+  /* the menu as one row of plain links: the active one is white, with no plate and no bar */
+  .side .menu{flex-direction:row;gap:0}
+  .side .menu:first-of-type{margin-left:auto}
+  .shell .side .menu a{padding:8px;font-size:13px;color:var(--fog);background:none}
+  .shell .side .menu a[aria-current=true]{color:#fff}
+  .side .menu a::before{display:none}
+  .shell .side .bottom{margin:0;padding:0;border:0}   /* .shell: outranks the desktop rule below */
+  .side .bottom .link{padding:8px}
   .top{padding:0 16px}
   .view{padding:20px 16px}
 }
 .side .logo{padding:4px 8px 0}
 .side h4{font-size:11px;color:var(--fog);text-transform:uppercase;letter-spacing:.1em;
-  font-weight:400;padding:0 8px;margin-bottom:8px}
+  font-weight:400;padding:0 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.side h4 span{text-transform:none;letter-spacing:0}   /* the column head over each repo's n/cap */
+/* the repo list takes what the menu leaves and scrolls, so API keys and the rest stay in view */
+.side .pick{min-height:0;display:flex;flex-direction:column}
+.repos{overflow-y:auto;min-height:0}
+/* where you are: one plate, with an Electric Current bar on its left edge */
+.repos a,.menu a{position:relative}
+.repos>a[aria-current=true]::before,.menu a[aria-current=true]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;
+  width:2px;border-radius:2px;background:var(--current)}
+.menu{display:flex;flex-direction:column;gap:2px;flex:none}
+.menu a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;font-size:14px;color:var(--ash)}
+.menu a:hover,.menu a[aria-current=true]{background:var(--shell);color:#fff}
+.menu svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--fog);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.menu a:hover svg,.menu a[aria-current=true] svg{stroke:#fff}
 .repos a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;
   font-family:var(--mono);font-size:12px;letter-spacing:0;color:var(--ash);white-space:nowrap}
 .repos a:hover{background:var(--shell)}
@@ -48,8 +67,8 @@
 .repos .none a{display:inline;padding:0;font:inherit;color:var(--ash);text-decoration:underline;
   text-decoration-color:rgb(7,122,199);text-underline-offset:3px;white-space:normal}
 .repos .none a:hover{background:none;color:#fff}
-.side .bottom{margin-top:auto;border-top:1px solid var(--smoke);padding-top:16px;display:flex;
-  align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:13px;color:var(--fog)}
+.side .bottom{margin-top:auto;border-top:1px solid var(--smoke);padding:16px 12px 0;display:flex;flex:none;
+  align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;font-size:13px;color:var(--fog)}
 .side .bottom b{font-weight:400;color:var(--ash)}
 .link{background:none;border:0;padding:0;color:var(--fog);cursor:pointer;font-size:13px}
 .link:hover{color:#fff}
@@ -62,6 +81,22 @@ main{min-width:0}
 .top .right{margin-left:auto;display:flex;gap:10px;align-items:center}
 .view{padding:32px;max-width:1000px}
 .intro{color:var(--fog);font-size:15px;font-weight:300;max-width:70ch;margin-bottom:28px}
+.intro b{font-weight:400;color:var(--ash)}
+.intro:has(+ .tip,+ .how){margin-bottom:16px}
+/* a hint: what to do here, in one or two lines. Quieter than a card, so it never competes with the content */
+.tip{max-width:70ch;margin:0 0 28px;padding:12px 16px;border-radius:12px;background:var(--panel);
+  font-size:14px;font-weight:300;color:var(--ash)}
+ul.tip{display:flex;flex-direction:column;gap:6px}
+ul.tip li{padding-left:16px;position:relative}
+ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:9999px;background:var(--smoke)}
+.tip b,.how b{font-weight:400;color:#fff}
+.tip a{color:#fff;border-bottom:1px solid rgb(107,33,239)}
+/* the steps of a task, numbered because they are a sequence */
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:0 0 28px;counter-reset:how}
+.how li{counter-increment:how;display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:12px;
+  padding:12px 16px;font-size:14px;font-weight:300;color:var(--ash)}
+.how li::before{content:counter(how);flex:none;width:22px;height:22px;border-radius:9999px;border:1px solid var(--smoke);
+  display:grid;place-items:center;font:400 12px var(--mono);letter-spacing:0;color:#fff}
 
 /* runs */
 .runs{display:flex;flex-direction:column;gap:14px}
@@ -170,7 +205,6 @@ main{min-width:0}
 .broken pre{margin:0;background:var(--panel);border-radius:12px;padding:14px 16px;
   font:400 12px/1.6 var(--mono);letter-spacing:0;color:#ffb3a5;white-space:pre-wrap;word-break:break-word;
   box-shadow:rgba(255,73,44,.35) 0 0 0 1px inset}
-.idle{margin-top:24px;font-size:13px;color:var(--fog);font-weight:300;max-width:680px}
 
 /* the builder: a shelf of agents and skills beside the run as a column of slots joined by
    Electric Current wires. Where the thing in hand can go turns dashed electric; over it, filled. */
@@ -194,6 +228,15 @@ main{min-width:0}
   display:flex;flex-direction:column;gap:10px}
 .shelf .stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:10px}
 .build .hint{font-size:12px;color:var(--fog);font-weight:300}
+.shelf .eyebrow+.hint{margin-top:-6px}
+.adv>summary{cursor:pointer;width:max-content;max-width:100%;font-size:15px;color:var(--ash)}
+.adv>summary:hover{color:#fff}
+.adv>summary small{display:block;font-size:13px;color:var(--fog);font-weight:300;margin:2px 0 0 18px}
+.adv[open]>summary{margin-bottom:20px}
+.adv .edit{margin-top:0}
+#conf>.mem:first-child{margin-top:0}
+#conf>.tip{margin:28px 0 0}
+.keyc .cap{margin-bottom:-6px}
 .chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;background:var(--shell);border:1px solid var(--smoke);
   border-radius:8px;padding:6px 10px;font:400 12px var(--mono);letter-spacing:0;color:#fff;cursor:grab;text-align:left}
 .chip:hover{border-color:var(--fog)}
@@ -326,7 +369,9 @@ main{min-width:0}
 .krow b{display:block;font-weight:400;color:#fff;font-size:14px;overflow-wrap:anywhere}
 .krow small{display:block;font-size:12px;color:var(--fog);font-weight:300;margin-top:2px}
 .krow .ghost{padding:6px 14px;font-size:13px;flex:none}
-.keyc .add{display:grid;grid-template-columns:190px 1fr 2fr auto;gap:10px}
+.keyc .add{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
+/* two rows, so no box cuts its text: provider and label, then the key and its button */
+@media(min-width:601px){.keyc .add>:nth-child(2){grid-column:2/-1} .keyc .add>:nth-child(3){grid-column:1/3}}
 .keyc .add input,.keyc .add select{width:100%;padding:10px 14px;background:var(--panel);color:var(--ash);
   border:1px solid var(--smoke);border-radius:8px;font:400 13px var(--mono);letter-spacing:0}
 .keyc .add select:focus{outline:none;border-color:rgb(107,33,239);box-shadow:rgb(7,122,199) 0 0 0 1px}
@@ -354,8 +399,10 @@ main{min-width:0}
 /* phones: nothing sits beside a title — the status pill and cancel drop under it, and a
    step's time moves above its text instead of eating a 76px column */
 @media(max-width:600px){
-  .run{grid-template-columns:1fr;padding:16px 20px}
-  .run .lbl{justify-self:start}
+  .run{grid-template-columns:minmax(0,1fr);padding:16px 20px}
+  .run .lbl{justify-self:start;white-space:normal;border-radius:12px}   /* a long state wraps, it never widens the page */
+  .top{gap:8px}
+  .switch a{padding:5px 9px;font-size:13px}   /* four tabs in 360px */
   .head{grid-template-columns:1fr;padding:20px}
   .head .side-actions{flex-direction:row;align-items:center;justify-content:space-between}
   .step{grid-template-columns:20px 1fr}
@@ -397,18 +444,28 @@ main{min-width:0}
   <aside class="side">
     <a class="logo" href="index.html"><span class="mark"><img src="rookery.png" alt=""></span>rookery</a>
     <div class="pick">
-      <h4>Repos · today</h4>
+      <h4>Repos <span title="Claude calls today (UTC), of the repo's daily cap">runs today</span></h4>
       <nav class="repos" id="repos"></nav>
       <select class="mpick" id="mpick" aria-label="Repo"></select>
     </div>
-    <div class="bottom"><span>@<b id="who"></b></span><a class="link" href="#keys">Keys</a><a class="link" href="#skills">Skills</a><a class="link" href="docs.html">Docs</a><a class="link" href="about.html">About</a><a class="link" href="https://github.com/sa-es-ir/rookery">GitHub</a>
-      <button class="link" id="out">Sign out</button></div>
+    <nav class="menu" aria-label="Manage">
+      <h4>Manage</h4>
+      <a href="#keys" id="nav-keys"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M13.5 9.5l2 2"/></svg>API keys</a>
+      <a href="#skills" id="nav-skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>Skill catalog</a>
+    </nav>
+    <nav class="menu" aria-label="Help">
+      <h4>Help</h4>
+      <a href="docs.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg>Docs</a>
+      <a href="about.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</a>
+      <a href="https://github.com/sa-es-ir/rookery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>GitHub</a>
+    </nav>
+    <div class="bottom"><span>@<b id="who"></b></span><button class="link" id="out">Sign out</button></div>
   </aside>
 
   <main>
     <div class="top">
       <h1 id="title">Runs</h1>
-      <nav class="switch" id="switch" hidden><a href="#stats">Stats</a><a href="#runs">Runs</a><a href="#workflow">Workflow</a></nav>
+      <nav class="switch" id="switch" hidden><a href="#stats">Stats</a><a href="#runs">Runs</a><a href="#workflow">Workflow</a><a href="#settings">Settings</a></nav>
       <div class="right">
         <span class="toast" id="toast" role="status"></span>
         <span class="lbl err" id="paused" hidden title="The operator's PAUSED file is present">paused</span>
@@ -422,32 +479,52 @@ main{min-width:0}
 
     <section class="view" id="list">
       <p class="intro" id="list-intro">Every plan, reply and implementation Rookery ran on your repos, newest first.
-        A run's log is written as it happens, so a failure shows the task it stopped at.</p>
+        Select a run to see its log, step by step.</p>
+      <p class="tip" id="list-tip" hidden><b>To start a run,</b> add the label <span class="mono">rookery:trigger</span> to an
+        issue on GitHub. Rookery posts a plan there. Comment <span class="mono">approve</span> on the issue, and it writes the
+        code and opens a draft pull request. <a href="docs.html#getting-started">Getting started</a></p>
       <div class="runs" id="runs"></div>
     </section>
 
     <section class="view" id="flow" hidden>
-      <p class="intro">What Rookery runs on this repo's next issue: <span class="mono">.rookery/workflow.json</span>
-        as it is on the base branch right now, over the owner's <span class="mono">&lt;owner&gt;/.rookery</span>
-        defaults if the App is installed there, checked the way a job checks it at start. To change it,
-        drag agents and skills below, then open a pull request: nothing changes until someone merges it.</p>
+      <p class="intro">What Rookery does on each issue in this repo, stage by stage. Each stage has an
+        <b>agent</b>, which does the work, and can have <b>skills</b>, the how-to guides that the agent follows.
+        The defaults work as they are: change them only if you want to.
+        <a class="link" href="docs.html#configuration">How the workflow works</a></p>
+      <ol class="how">
+        <li><span><b>Drag</b> an agent or a skill from the shelf onto a stage.</span></li>
+        <li><span><b>Check</b> the bar that shows at the bottom of the page.</span></li>
+        <li><span><b>Open a pull request.</b> Nothing changes until someone merges it.</span></li>
+      </ol>
       <div id="wf"></div>
     </section>
 
+    <section class="view" id="settings" hidden>
+      <p class="intro">Options for this repo, and the notes that Rookery keeps about it. Both are on Rookery's
+        server, not in your repo: a change here applies to the next run, with no pull request.</p>
+      <div id="conf"></div>
+    </section>
+
     <section class="view" id="skills" hidden>
-      <p class="intro">The skills Rookery ships. A repo turns one on by listing it under a slot's
-        <span class="mono">skills</span> in <span class="mono">.rookery/workflow.json</span>, and Rookery
-        names it in that slot's prompt. A skill of the same name in the repo's own
-        <span class="mono">.rookery/skills/</span> or <span class="mono">.claude/skills/</span>, or in the
-        owner's <span class="mono">&lt;owner&gt;/.rookery</span>, wins. Pick a repo to add one to it.</p>
+      <p class="intro">A skill is a how-to guide that an agent follows, for example how to write the tests first.
+        These skills come with Rookery. None is on by default: you add one to a stage of a repo's workflow.</p>
+      <ul class="tip">
+        <li><b>To use a skill,</b> select a repo on the left, come back here, and select <b>Add to …</b> on the skill.
+          Or drag it onto a stage in the repo's <b>Workflow</b> tab.</li>
+        <li>A skill with the same name in your repo (<span class="mono">.rookery/skills/</span> or
+          <span class="mono">.claude/skills/</span>) or in <span class="mono">&lt;owner&gt;/.rookery</span> replaces the one here.</li>
+      </ul>
       <div class="cat" id="cat"></div>
     </section>
 
     <section class="view" id="keys" hidden>
-      <p class="intro">Your own API keys, for the repos of your own GitHub account. The selected key pays for
-        every Claude call on those repos, and its provider gets your code. Rookery keeps each key encrypted,
-        uses it only for your runs, and never shows it again. The daily caps still apply.
-        <a class="link" href="docs.html#keys">How keys work</a></p>
+      <p class="intro">Add your own API key, and Rookery uses it for every run on the repos of your own GitHub
+        account. <a class="link" href="docs.html#keys">How keys work</a></p>
+      <ul class="tip">
+        <li>The <b>selected</b> key pays for the runs, and its provider receives your code.</li>
+        <li>Rookery keeps each key encrypted, uses it only for your runs, and never shows it again.</li>
+        <li>The daily caps still apply.</li>
+      </ul>
       <div id="keyring"></div>
     </section>
 
@@ -566,12 +643,12 @@ async function repos(){
   const d = await call('/api/repos');
   state.repos = d.repos;
   $('#paused').hidden = !d.paused;
-  const nav = $('#repos');
+  const nav = $('#repos'), here = !['keys', 'skills'].includes(state.view);   // on those pages the menu item is "where you are"
   nav.replaceChildren(
-    h('a', {'aria-current': state.repo == null, onclick: () => pick(null)}, h('span', {class: 'dot'}), 'All repos'),
+    h('a', {'aria-current': here && state.repo == null, onclick: () => pick(null)}, h('span', {class: 'dot'}), 'All repos'),
     ...d.repos.map(r => {
       const hot = r.runs >= r.run_cap || r.usd >= r.usd_cap;
-      return h('a', {'aria-current': state.repo === r.repo, onclick: () => pick(r.repo),
+      return h('a', {'aria-current': here && state.repo === r.repo, onclick: () => pick(r.repo),
                      title: r.runs + '/' + r.run_cap + ' runs, ' + usd(r.usd) + '/' + usd(r.usd_cap) + ' today (UTC)'},
         h('span', {class: 'dot', 'data-repo': r.repo}), h('span', {class: 'name'}, r.repo),
         h('span', {class: 'use' + (hot ? ' hot' : '')}, r.runs + '/' + r.run_cap));
@@ -602,7 +679,7 @@ const saved = {get(){ try { return localStorage.getItem('rookery.repo'); } catch
 // a repo opens on its Stats tab, or stays on the repo tab already open
 function pick(repo){
   state.repo = repo; state.run = null; saved.set(repo || '');
-  const tab = ['#stats', '#runs', '#workflow'].includes(location.hash) ? location.hash : '#stats';
+  const tab = ['#stats', '#runs', '#workflow', '#settings'].includes(location.hash) ? location.hash : '#stats';
   history.pushState(null, '', repo ? tab : location.pathname);
   show();
 }
@@ -620,9 +697,10 @@ function noRepos(){
 
 async function list(){
   $('#list-intro').hidden = state.repos && !state.repos.length;
-  if (state.repos && !state.repos.length) return $('#runs').replaceChildren(noRepos());
+  if (state.repos && !state.repos.length) return $('#list-tip').hidden = true, $('#runs').replaceChildren(noRepos());
   const d = await call('/api/runs' + (state.repo ? '?repo=' + encodeURIComponent(state.repo) : ''));
   const live = new Set(d.runs.filter(r => r.status === 'running').map(r => r.repo));
+  $('#list-tip').hidden = !d.runs.length;   // no runs: the three cards below say the same, with buttons
   const seen = new Set();   // newest first: the first run of each issue is its latest
   for (const r of d.runs){ const k = r.repo + '#' + r.n; r.latest = !seen.has(k); seen.add(k); }
   document.querySelectorAll('.repos .dot[data-repo]').forEach(e => e.classList.toggle('on', live.has(e.dataset.repo)));
@@ -803,15 +881,15 @@ async function numbers(){
 /* --- one repo's workflow. The GET is a git fetch plus the job's own checks, so it loads
    on show(), not on the 4s poll. Every string in it came from the repo: h() only. --- */
 const SLOT = {
-  plan: ['Plan', 'rookery:planning', 'One session per issue. It may write agent-plans/<n>/; anything else it touches is reverted.'],
-  task: ['Work the tasks', 'rookery:implementing', 'A fresh session per task; decisions.md is the only memory between them.'],
-  review: ['Review the diff', 'rookery:reviewing', 'Once, before the push. Advisory: its verdict flags the run, it never blocks the push.'],
-  'pr-review': ['Review the pull request', 'rookery:pr-review', 'A fresh session per request, on the PR head. Read-only, from base config like every job. Forks are refused.'],
+  plan: ['Plan', 'rookery:planning', 'Reads the issue and writes a plan with a list of tasks. It writes no code: someone approves the plan on the issue first.'],
+  task: ['Work the tasks', 'rookery:implementing', 'Writes the code, one task at a time. Each task starts fresh, and Rookery commits it when it is done.'],
+  review: ['Review the change', 'rookery:reviewing', 'Reads the whole change one time, before the pull request opens. Its verdict is advice: it never stops the pull request.'],
+  'pr-review': ['Review a pull request', 'rookery:pr-review', 'Reviews an open pull request when someone asks for it. It reads only and changes nothing. Pull requests from forks are refused.'],
 };
 // an `after` step from workflow.json, by its mode
 const STEP = {
-  check: ['Check', 'rookery:implementing', 'Read-only: Rookery reverts any edit it leaves and flags the run. Its findings go into the PR body; changes-needed sets rookery:changes-wanted, it never blocks the push.'],
-  write: ['Write', 'rookery:implementing', 'May edit. Rookery commits its work as one commit; approving again skips it once that commit is on the branch.'],
+  check: ['Check', 'rookery:implementing', 'Reads the change and reports. It cannot edit: Rookery undoes anything it changes. Its findings go into the pull request, and never stop it.'],
+  write: ['Write', 'rookery:implementing', 'May edit the change, for example to add docs or tests. Rookery commits its work as one commit.'],
 };
 
 async function flow(){
@@ -830,19 +908,23 @@ async function flow(){
   const idle = Object.keys(w.skills).filter(k => !named.has(k));
   const edit = editor(w);   // first: it resets the draft on a repo switch, and the builder reads the draft
   box.replaceChildren(
-    h('div', {class: 'wfacts'},
-      h('span', null, 'Base ', h('b', null, w.base)),
-      h('span', null, 'At ', h('b', null, w.sha.slice(0, 12))),
-      h('span', null, w.guide + ' ', h('b', null, w.claude_md ? (w.claude_md / 1024).toFixed(1) + ' KB' : 'none')),
-      w.org && h('span', null, 'Owner defaults ', h('b', null, w.org.repo + ' @ ' + w.org.sha.slice(0, 12)))),
     builder(w, cat),
-    edit,
-    idle.length > 0 && h('p', {class: 'idle'}, 'Also in the plugin, but named in no slot, so it rarely fires: ',
+    idle.length > 0 && h('p', {class: 'tip'}, h('b', null, 'Not used by any stage: '),
       idle.flatMap((k, i) => [i ? ', ' : '', h('span', {class: 'mono'}, 'rk:' + k + ' (' + w.skills[k].source + ')')]),
-      '. Name it under a slot\'s skills to use it.') || '',   // replaceChildren() would print `false`
-    settings(repo),
-    notes(repo));
+      '. A skill that no stage names is rarely used. Drag it onto a stage to use it.') || '',   // replaceChildren() would print `false`
+    // the same change as text, and where it was read from: for people who want the files
+    h('details', {class: 'adv', id: 'adv'},
+      h('summary', null, 'Advanced: edit the files as text',
+        h('small', null, 'The builder above writes ' + w.config.dir + 'workflow.json. Here you can edit it, and the agent files, by hand.')),
+      h('div', {class: 'wfacts'},
+        h('span', null, 'Read from ', h('b', null, w.base)),
+        h('span', null, 'Commit ', h('b', null, w.sha.slice(0, 12))),
+        h('span', null, w.guide + ' ', h('b', null, w.claude_md ? (w.claude_md / 1024).toFixed(1) + ' KB' : 'none')),
+        w.org && h('span', null, 'Owner defaults ', h('b', null, w.org.repo + ' @ ' + w.org.sha.slice(0, 12)))),
+      edit));
 }
+// the text editor is folded away: open it, then go there
+const toEdit = () => { const d = $('#adv') || $('#edit'); if (d){ d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } };
 
 /* --- the repo's settings: kept on Rookery's server, not in the repo, so a change needs no PR.
    Changing one needs write access to the repo; the server checks, a refusal unticks the box. --- */
@@ -1078,15 +1160,15 @@ function builder(w, cat){
     const s = get(j, at), step = typeof at === 'number';
     const base = step ? w.after[at] && norm(w.after[at]) : norm(w.slots[at]);
     const area = h('textarea', {spellcheck: 'false', 'aria-label': title + ': instructions',
-      placeholder: 'Added to this ' + (step ? 'step' : 'slot') + "'s system prompt, after CLAUDE.md."});
+      placeholder: 'Extra instructions for this ' + (step ? 'step' : 'stage') + ', for example: Write comments in British English.\nThe agent reads them after your CLAUDE.md.'});
     area.value = s.instructions;
     area.oninput = () => { typing = true; edit(j => { const t = get(j, at); t.instructions = area.value; put(j, at, t); }); typing = false; };
     const det = h('details', {class: 'say-edit', open: opened.has(at) || null},
-      h('summary', null, s.instructions ? 'Instructions · ' + s.instructions.length + ' characters' : '+ Instructions'), area);
+      h('summary', null, s.instructions ? 'Instructions · ' + s.instructions.length + ' characters' : '+ Add instructions'), area);
     det.ontoggle = () => det.open ? opened.add(at) : opened.delete(at);
     const node = h('div', {class: 'bnode' + (step ? ' step' : '') + (same(s, base) ? '' : ' edited')},
       h('header', null, head[0], h('h4', null, title), !same(s, base) && h('span', {class: 'tag'}, 'edited'), ...head.slice(1),
-        !step && at in j && h('button', {class: 'link', title: "Take this slot from the owner's defaults or Rookery's built-in",
+        !step && at in j && h('button', {class: 'link', title: "Put this stage back to the owner's defaults, or to Rookery's own",
           onclick: () => edit(j => { delete j[at]; })}, 'Reset'),
         phase && h('span', {class: 'lbl'}, phase)),
       h('p', {class: 'what'}, note),
@@ -1094,7 +1176,7 @@ function builder(w, cat){
         h('div', null, h('div', {class: 'cap'}, 'Agent'), drop(h('div', {class: 'sock'}, s.agent
           ? h('span', {class: 'pair'}, agentBox(s.agent, at, known),
               !step && x('Run without an agent', j => { const t = get(j, at); t.agent = null; put(j, at, t); }))
-          : h('span', {class: 'hint'}, 'No agent: the default harness on sonnet. Drop one here.')), 'sock', {at})),
+          : h('span', {class: 'hint'}, 'No agent: the standard coding agent, on sonnet. Drop one here to change it.')), 'sock', {at})),
         h('div', null, h('div', {class: 'cap'}, 'Skills'), drop(h('div', {class: 'tray'},
           s.skills.map(n => h('span', {class: 'pair'}, skillBox(n, at, known),
             x('Remove rk:' + n, j => { const t = get(j, at); t.skills = t.skills.filter(k => k !== n); put(j, at, t); }))),
@@ -1108,7 +1190,8 @@ function builder(w, cat){
     ed.letgo = letgo;
     ship();
     if (!j) return box.replaceChildren(h('p', {class: 'bbar'},
-      'The workflow.json in the editor below is not a JSON object. Fix it there, or discard the change, and the builder comes back.'));
+      'The workflow.json in the text editor is not a JSON object. Fix it there, or discard the change, and the builder comes back. ',
+      h('button', {class: 'link', onclick: toEdit}, 'Open the editor ↓')));
     // the shelf: every agent in the plugin plus any this pull request adds; the catalog plus the repo's own skills
     const fresh = Object.keys(ed.edits).filter(p => p.startsWith('agents/') && ed.edits[p] != null)
       .map(p => [p.slice(7, -3), {source: 'new in this change', model: (ed.edits[p].match(/^model:\s*(\w+)/m) || [])[1]}]);
@@ -1122,14 +1205,17 @@ function builder(w, cat){
     box.replaceChildren(
       h('div', {class: 'bbar', role: 'status'}, ...(held
         ? ['Holding ', h('b', null, what), '. Click where it goes. ', h('button', {class: 'link', onclick: letgo}, 'Cancel')]
-        : ['Drag agents and skills onto a slot, and repos onto Repos. Drag one slot\'s agent onto another to swap them. No mouse: click a box, then where it goes.'])),
+        : ['Drag one stage\'s agent onto another to swap them, and a repo onto Repos to let the agents change it. No mouse: click a box, then click where it goes.'])),
       drop(h('aside', {class: 'shelf', 'aria-label': 'Agents, skills and repos'},
         h('div', {class: 'eyebrow'}, 'Agents'),
+        h('p', {class: 'hint'}, 'Who does a stage. Each has its own instructions and model.'),
         h('div', {class: 'stack'}, Object.keys(known.agents).sort().map(n => agentBox(n, null, known)),
-          h('button', {class: 'link', onclick: () => { ed.go('+'); $('#edit').scrollIntoView({behavior: 'smooth', block: 'start'}); }}, '+ New agent')),
+          h('button', {class: 'link', onclick: () => { ed.go('+'); toEdit(); }}, '+ New agent')),
         h('div', {class: 'eyebrow'}, 'Skills'),
+        h('p', {class: 'hint'}, 'How-to guides that an agent follows.'),
         h('div', {class: 'stack'}, Object.keys(known.skills).sort().map(n => skillBox(n, null, known))),
         h('div', {class: 'eyebrow'}, 'Repos'),
+        h('p', {class: 'hint'}, 'Other repos that the agents may change on the same issue.'),
         h('div', {class: 'stack'}, shelved.map(r => repoBox(r, null)),
           !shelved.length && h('span', {class: 'hint'}, 'No other repo of ' + w.repo.split('/')[0] + ' that you can see.')),
         h('p', {class: 'hint'}, 'Not here? ', h('a', {href: w.install, target: '_blank', rel: 'noopener'}, 'Install the Rookery App on it'), '.'),
@@ -1142,8 +1228,8 @@ function builder(w, cat){
         slot(j, 'task', SLOT.task[0], SLOT.task[2] + ' Runs once per task, at most 15.', known, [], SLOT.task[1]),
         wire(),
         h('div', {class: 'lane'},
-          h('div', {class: 'lane-head'}, h('span', {class: 'eyebrow'}, 'After the tasks'), h('small', null, l.length + ' of 5 steps'),
-            'after' in j && h('button', {class: 'link', title: "Take the steps from the owner's defaults or Rookery's built-in",
+          h('div', {class: 'lane-head'}, h('span', {class: 'eyebrow'}, 'After the tasks'), h('small', null, 'Optional extra steps · ' + l.length + ' of 5'),
+            'after' in j && h('button', {class: 'link', title: "Put the steps back to the owner's defaults, or to Rookery's own",
               onclick: () => edit(j => { delete j.after; })}, 'Reset')),
           ...l.flatMap((s, i) => [i ? wire() : null, slot(j, i, STEP[s.mode] ? STEP[s.mode][0] : 'Step', (STEP[s.mode] || [, , ''])[2], known, [
             pick(h('button', {type: 'button', class: 'grip', title: 'Drag to reorder', 'aria-label': 'Move step ' + (i + 1)}, '⠿'),
@@ -1174,7 +1260,7 @@ function builder(w, cat){
         ed.error ? h('span', {class: 'bad'}, 'The pull request was not opened. ')
         : bad ? h('span', {class: 'bad'}, 'Fix the problems in the editor first. ')
         : h('small', null, 'Next: open a pull request. Nothing changes until someone merges it.')),
-      h('button', {class: 'link', onclick: () => $('#edit').scrollIntoView({behavior: 'smooth', block: 'start'})},
+      h('button', {class: 'link', onclick: toEdit},
         ed.error || bad ? 'See why ↓' : 'Review the files ↓'),
       h('button', {class: 'link', onclick: ed.discard}, 'Discard'),
       h('button', {class: 'cta', disabled: bad, onclick: e => ed.submit(e.target)}, 'Open pull request · ' + n));
@@ -1271,7 +1357,7 @@ function addSkill(w){
   if (!s.skills.includes(skill)) s.skills.push(skill);
   ed.edits['workflow.json'] = JSON.stringify(j, null, 2) + '\n';
   ed.tab = 'workflow.json';
-  requestAnimationFrame(() => $('#edit') && $('#edit').scrollIntoView({behavior: 'smooth', block: 'start'}));
+  requestAnimationFrame(toEdit);
 }
 
 function editor(w){
@@ -1413,6 +1499,7 @@ function keyCard(o, d){
       row(!sel, !o.fallback, pick(null), 'Rookery\'s default',
         o.fallback ? 'The operator\'s choice: ' + (PROV[o.fallback] || o.fallback) + '.'
           : 'Not available for ' + o.owner + '. Add a key and select it.')),
+    d.enabled && h('div', {class: 'cap'}, 'Add a key'),
     d.enabled ? addKey(o, d) : h('p', {class: 'note'}, 'Adding keys is off on this Rookery: the operator has not set KEY_SECRET.'));
 }
 
@@ -1442,25 +1529,29 @@ async function stop(r){
 function toast(msg){ $('#toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').textContent = '', 6000); }
 
 /* --- navigation: #run/<id> is one run, #skills the catalog, #keys the API keys. With a repo
-   picked: #runs its runs, #workflow its workflow, anything else its stats (#stats). With
-   All repos: the list --- */
+   picked: #runs its runs, #workflow its workflow, #settings its settings and notes, anything
+   else its stats (#stats). With All repos: the list --- */
 function show(){
   const hash = location.hash, m = hash.match(/^#run\/(\d+)$/);
   state.run = m ? +m[1] : null;
   const v = state.view = m ? 'one' : hash === '#skills' ? 'skills' : hash === '#keys' ? 'keys'
-    : !state.repo || hash === '#runs' ? 'list' : hash === '#workflow' ? 'flow' : 'stats';
+    : !state.repo || hash === '#runs' ? 'list' : hash === '#workflow' ? 'flow' : hash === '#settings' ? 'settings' : 'stats';
   if (v === 'list' && hash && hash !== '#runs') history.replaceState(null, '', location.pathname);
   if (v === 'stats' && hash !== '#stats') history.replaceState(null, '', '#stats');
-  for (const id of ['list', 'one', 'flow', 'stats', 'skills', 'keys']) $('#' + id).hidden = id !== v;
+  for (const id of ['list', 'one', 'flow', 'stats', 'skills', 'keys', 'settings']) $('#' + id).hidden = id !== v;
+  for (const id of ['keys', 'skills']) $('#nav-' + id).setAttribute('aria-current', v === id);
   const sw = $('#switch');
   sw.hidden = !state.repo || v === 'one' || v === 'skills' || v === 'keys';
-  ['stats', 'list', 'flow'].forEach((t, i) => sw.children[i].setAttribute('aria-current', v === t));
+  ['stats', 'list', 'flow', 'settings'].forEach((t, i) => sw.children[i].setAttribute('aria-current', v === t));
   if (v !== 'one'){
     const heading = v === 'skills' ? 'Skill catalog' : v === 'keys' ? 'API keys' : state.repo || 'Runs';
     $('#title').textContent = heading;
     document.title = heading + ' · Rookery';
   }
   if (v === 'flow') flow();
+  if (v === 'settings') $('#conf').replaceChildren(settings(state.repo), notes(state.repo),
+    h('p', {class: 'tip'}, h('b', null, 'API keys '), 'belong to your account, not to one repo. Find them under ',
+      h('a', {href: '#keys'}, 'Manage, API keys'), '.'));
   if (v === 'stats') numbers();
   if (v === 'skills') catalog().catch(e => toast(e.message));
   if (v === 'keys') keys().catch(e => toast(e.message));

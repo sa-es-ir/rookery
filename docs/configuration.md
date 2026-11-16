@@ -162,9 +162,9 @@ The configuration of a repository wins over the owner defaults, one key at a tim
 
 Open a repository in the portal and select **Workflow**. You see the workflow that the next issue gets. If the configuration is not valid, you see the error that the job will show.
 
-Select **Propose a change** to edit `workflow.json` or an agent file. Rookery checks the change. Then it opens a pull request. Nothing changes until a person merges the pull request. You must have write access to the repository.
+Select **Advanced: edit the files as text** at the bottom of the page. Use **Propose a change** to edit `workflow.json` or an agent file. Rookery checks the change. Then it opens a pull request. Nothing changes until a person merges the pull request. You must have write access to the repository.
 
-To change the workflow without JSON, use the builder at the top of **Workflow**. Drag an agent or a skill from the shelf onto a slot. Drag the agent of one slot onto another slot to swap them. Drag a skill to the shelf to remove it. Drop an agent on **Drop an agent here** to add a step after the tasks. If you cannot drag, click a box, then click the place for it. The builder changes `workflow.json` in the editor below it. When you change something, a bar at the bottom of the screen shows the number of changed files. Select **Open pull request** in that bar. Select **Discard** to remove all changes.
+To change the workflow without JSON, use the builder at the top of **Workflow**. In the builder, a slot shows as a stage. Drag an agent or a skill from the shelf onto a stage. Drag the agent of one stage onto another stage to swap them. Drag a skill to the shelf to remove it. Drop an agent on **Drop an agent here** to add a step after the tasks. If you cannot drag, click a box, then click the place for it. The builder changes `workflow.json` in the editor below it. When you change something, a bar at the bottom of the screen shows the number of changed files. Select **Open pull request** in that bar. Select **Discard** to remove all changes.
 
 ## A pull request that changes the configuration
 

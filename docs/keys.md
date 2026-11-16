@@ -20,7 +20,7 @@ The provider of the selected key gets your code. Read the data policy of that pr
 
 ## Add a key
 
-1. In the portal, select **Keys**.
+1. In the portal, select **API keys** in the menu on the left.
 2. Select the provider.
 3. Type a label. The label is optional, and it can have a maximum of 40 characters.
 4. Paste the key.
