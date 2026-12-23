@@ -52,7 +52,9 @@ public static class Config
     public static readonly int Port = int.Parse(Env("PORT", "8787"), CultureInfo.InvariantCulture);
     public static readonly string Host = Env("HOST", "127.0.0.1");
     public static readonly string PublicUrl = Env("PUBLIC_URL", $"http://127.0.0.1:{Port}").TrimEnd('/');
-    public static readonly bool Memory = Env("MEMORY", "1") != "0";
+
+    /// <summary>The App's bot login: filtered out, so we never answer ourselves.</summary>
+    public const string Me = "rookery-gha[bot]";
 
     /// <summary>"owner/name" to base branch: rebuilt by sync(), "" until onboard() has run.</summary>
     public static Dictionary<string, string> Repos { get; set; } = [];
@@ -75,6 +77,9 @@ public static class Config
 
     /// <summary>Seals the owners' own keys in rookery.db. Unset, none can be added or read.</summary>
     public static string KeySecret { get; set; } = Pop("KEY_SECRET");
+
+    /// <summary>Repo notes, read and written; MEMORY=0 turns off both.</summary>
+    public static bool Memory { get; set; } = Env("MEMORY", "1") != "0";
 
     public static int RunCap { get; set; } = int.Parse(Env("RUN_CAP", "30"), CultureInfo.InvariantCulture);
 

@@ -12,7 +12,10 @@ foreach (var (key, value) in new[] { ("ROOKERY_HOME", Assert.Home), ("WEBHOOK_SE
 
 PureTests.Run();
 InfraTests.Run();
+SteeringTests.Run();
 
+foreach (var file in Directory.EnumerateFiles(Assert.Temp, "*", SearchOption.AllDirectories))
+    File.SetAttributes(file, FileAttributes.Normal);   // git's objects are read-only, which Windows will not delete
 Directory.Delete(Assert.Temp, true);
 Console.WriteLine(Assert.Failed == 0 ? $"ok, {Assert.Passed} checks" : $"{Assert.Failed} FAILED, {Assert.Passed} passed");
 return Assert.Failed == 0 ? 0 : 1;

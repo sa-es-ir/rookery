@@ -22,6 +22,12 @@ public class Job(long id)
 
     /// <summary>This job's plugin directory, removed when it ends.</summary>
     public string? Plugin { get; set; }
+
+    /// <summary>What steers this job's agents, pinned once at its start.</summary>
+    public Steered? Steered { get; set; }
+
+    /// <summary>The repo's notes, as every call in this job reads them.</summary>
+    public string Memory { get; set; } = "";
 }
 
 /// <summary>Child processes, and the running jobs they belong to.</summary>
@@ -63,6 +69,22 @@ public static class Shell
     {
         if (Config.RunAs != "" && File.ReadLines("/proc/self/status").First(l => l.StartsWith("Umask:")).Split('\t')[1] != "0002")
             throw new RookeryException("RUN_AS needs umask 0002: UMask=0002 in the systemd unit, or `umask 002` before a manual run");
+    }
+
+    /// <summary>What a command prints, byte for byte: git's archives and blobs. No input, never tracked.</summary>
+    public static (int Code, byte[] Output) Raw(string[] args, string cwd)
+    {
+        using var p = Process.Start(new ProcessStartInfo(args[0], args[1..])
+        {
+            WorkingDirectory = cwd,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        })!;
+        p.StandardInput.Close();
+        var (output, _) = p.ReadAllBytes();
+        p.WaitForExit();
+        return (p.ExitCode, output);
     }
 
     private static string Run(string[] args, string? cwd, bool check, IReadOnlyDictionary<string, string>? env, string? input, string? track)
