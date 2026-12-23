@@ -18,15 +18,18 @@ public static class Py
     private static readonly UTF8Encoding Utf8 = new(false, throwOnInvalidBytes: true);
 
     /// <summary>Path.read_text(encoding="utf-8"): \r\n and \r become \n, a BOM stays.</summary>
-    public static string ReadText(string path)
+    public static string ReadText(string path) => Decode(File.ReadAllBytes(path), path);
+
+    /// <summary>UTF-8 or an error, never a replacement character; line ends as Python's text mode reads them.</summary>
+    public static string Decode(byte[] bytes, string what)
     {
         try
         {
-            return Utf8.GetString(File.ReadAllBytes(path)).Replace("\r\n", "\n").Replace('\r', '\n');
+            return Utf8.GetString(bytes).Replace("\r\n", "\n").Replace('\r', '\n');
         }
         catch (DecoderFallbackException)
         {
-            throw new RookeryException($"{path} is not valid UTF-8");
+            throw new RookeryException($"{what} is not valid UTF-8");
         }
     }
 

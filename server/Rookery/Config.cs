@@ -26,12 +26,15 @@ public static class Config
     // Initialised in this order: Home() fills the environment from .env, so Here stays first.
     public static readonly string Here = Home();
 
-    public static readonly Defaults Defaults = JsonSerializer.Deserialize<Defaults>(Prompt("defaults.json"), new JsonSerializerOptions
+    /// <summary>Our own JSON (defaults.json, a settings row): snake_case, nothing required missing.</summary>
+    public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
-    })!;
+    };
+
+    public static readonly Defaults Defaults = JsonSerializer.Deserialize<Defaults>(Prompt("defaults.json"), Json)!;
 
     // Secrets leave the environment here: the claude process inherits it, and gets the one it needs through its own env.
     // GH_TOKEN and ANTHROPIC_API_KEY are never ours to use: a stale one would beat the App's token or the /login.
@@ -45,9 +48,6 @@ public static class Config
         .ToDictionary(p => p.Key, p => Pop(p.Value.Key!));
 
     public static readonly string ProviderName = Env("PROVIDER", "claude");
-    public static readonly string AppId = Env("APP_ID");
-    public static readonly string AppKey = Env("APP_KEY", Path.Combine(Here, "app.pem"));
-    public static readonly string Paused = Path.Combine(Here, "PAUSED");
     public static readonly string AgentUser = Env("AGENT_USER", "rookery-agent");
     public static readonly int Port = int.Parse(Env("PORT", "8787"), CultureInfo.InvariantCulture);
     public static readonly string Host = Env("HOST", "127.0.0.1");
@@ -65,6 +65,15 @@ public static class Config
     /// <summary>Serve only these repos of the App's; empty = all.</summary>
     public static HashSet<string> Only { get; set; } = [.. Names(Env("REPOS_ONLY"))];
 
+    public static string AppId { get; set; } = Env("APP_ID");
+
+    /// <summary>Path of the App's private key, a .pem.</summary>
+    public static string AppKey { get; set; } = Env("APP_KEY", Path.Combine(Here, "app.pem"));
+
+    /// <summary>The operator's switch: while this file exists, no claude call starts.</summary>
+    public static string Paused { get; set; } = Path.Combine(Here, "PAUSED");
+
+    /// <summary>Seals the owners' own keys in rookery.db. Unset, none can be added or read.</summary>
     public static string KeySecret { get; set; } = Pop("KEY_SECRET");
 
     public static int RunCap { get; set; } = int.Parse(Env("RUN_CAP", "30"), CultureInfo.InvariantCulture);
