@@ -13,3 +13,7 @@ cli/embed/
 
 # the simulator (sim/) builds and renders here
 teardown-out/
+
+# the .NET server
+server/**/bin/
+server/**/obj/
