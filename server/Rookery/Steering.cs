@@ -67,6 +67,9 @@ public static partial class Steering
     public const string ConfigWarning = "> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/`, or the root "
         + "`CLAUDE.md` or `AGENTS.md`). Once merged, it steers how Rookery works on this repo.\n\n";
 
+    /// <summary>What Pin() reads from base: a PR that changes any of it steers Rookery once merged.</summary>
+    public static readonly string[] Steers = [".rookery", ".claude", .. Guides];
+
     private static readonly ConcurrentDictionary<string, Lock> FetchLocks = [];
 
     [GeneratedRegex(@"\A" + NamePattern + @"\z")]
@@ -76,10 +79,10 @@ public static partial class Steering
 
     /// <summary>Under the repo's lock: the portal's workflow view fetches from an HTTP thread while the repo's worker may
     /// be fetching too, and two fetches race on the same ref lock.</summary>
-    public static void Fetch(string repo, string path, string branch)
+    public static void Fetch(string repo, string path, string branch, bool check = true)
     {
         lock (FetchLocks.GetOrAdd(repo, _ => new()))
-            Shell.Sh(["git", "fetch", "origin", branch], cwd: path, env: GitHub.Auth(repo));
+            Shell.Sh(["git", "fetch", "origin", branch], cwd: path, check: check, env: GitHub.Auth(repo));
     }
 
     /// <summary>Reads what steers the agent from a freshly fetched base, once at job start, for every call in the job. Not
@@ -110,15 +113,15 @@ public static partial class Steering
             step.Add(("key_id", keyId));
         if (s.Guide != "")
             step.Add(("guide", s.Guide));
-        step.Add(("skills", List(s.Sources.Keys.Order(StringComparer.Ordinal))));
+        step.Add(("skills", Py.List(s.Sources.Keys.Order(StringComparer.Ordinal))));
         step.Add(("sources", Map(s.Sources)));
-        step.Add(("agents", List(s.AgentSources.Where(a => a.Value != "built-in").Select(a => a.Key).Order(StringComparer.Ordinal))));
+        step.Add(("agents", Py.List(s.AgentSources.Where(a => a.Value != "built-in").Select(a => a.Key).Order(StringComparer.Ordinal))));
         if (s.Org is { } org)
             step.Add(("org", $"{org.Repo}@{org.Sha}"));
         if (s.With.Count > 0)
-            step.Add(("with", List(s.With.Select(w => $"{w.Repo}@{w.Sha}"))));
+            step.Add(("with", Py.List(s.With.Select(w => $"{w.Repo}@{w.Sha}"))));
         if (s.Skipped.Count > 0)
-            step.Add(("skipped", List(s.Skipped)));
+            step.Add(("skipped", Py.List(s.Skipped)));
         if (said != "")
             step.Add(("memory", said));
         Db.Step(c.Repo, "base", [.. step]);
@@ -194,7 +197,7 @@ public static partial class Steering
     /// <summary>Runs use on a directory that is gone after it. Under plugins/, which startup clears.</summary>
     public static T InTemp<T>(Func<string, T> use)
     {
-        var tmp = Directory.CreateDirectory(Path.Combine(Path.GetFullPath(Config.Workspace), "plugins", $"tmp-{Guid.NewGuid():n}")).FullName;
+        var tmp = Directory.CreateDirectory(Path.Combine(Path.GetFullPath(Config.Workspace), "plugins", $"tmp{Guid.NewGuid():n}")).FullName;
         try
         {
             return use(tmp);
@@ -511,7 +514,6 @@ public static partial class Steering
 
     private static int Bytes(string text) => Encoding.UTF8.GetByteCount(text);
 
-    private static JsonArray List(IEnumerable<string> items) => [.. items.Select(i => JsonValue.Create(i))];
 
     private static JsonObject Map(OrderedDictionary<string, string> map) => new(map.Select(m => KeyValuePair.Create(m.Key, (JsonNode?)m.Value)));
 

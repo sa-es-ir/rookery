@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Rookery;
 using static Assert;
+using static Sandbox;
 
 /// <summary>What steers the agent, read from real git repos: Pin(), the owner's layer, companions, a config PR, and the
 /// claude call each job makes with it.</summary>
@@ -13,13 +14,11 @@ internal static class SteeringTests
     private static readonly List<string[]> Argv = [];
     private static readonly List<string> Prompts = [];
     private static readonly List<IReadOnlyDictionary<string, string>?> Envs = [];
-    private static ShCall real = Shell.Sh;
     private static string up = "";
     private static Ctx c = new("", 0, "", "");
 
     public static void Run()
     {
-        real = Shell.Sh;
         var token = GitHub.Token;
         GitHub.Token = _ => "ghs_x";
         Config.Workspace = Path.Combine(Temp, "claude");
@@ -44,43 +43,8 @@ internal static class SteeringTests
         WorkflowView();
         Companions();
         Worktree();
-        (Shell.Sh, GitHub.Token) = (real, token);
+        (Shell.Sh, GitHub.Token) = (Real, token);
         Config.Repos.Clear();
-    }
-
-    private static string Git(string cwd, params string[] args) => real(["git", .. args], cwd: cwd);
-
-    /// <summary>A bare origin, a maintainer's clone that merges to main (returned), and Rookery's clone.</summary>
-    private static string Remote(string repo, Dictionary<string, string?> files)
-    {
-        var name = repo.Replace('/', '_');
-        var (origin, maintainer) = (Path.Combine(Config.Workspace, name + ".git"), Path.Combine(Config.Workspace, name + "-up"));
-        Directory.CreateDirectory(Path.Combine(Config.Workspace, "repos"));
-        Git(Config.Workspace, "init", "-q", "--bare", "-b", "main", origin);
-        Git(Config.Workspace, "clone", "-q", origin, maintainer);
-        Git(maintainer, "config", "user.email", "t@t");
-        Git(maintainer, "config", "user.name", "t");
-        Merge(maintainer, files);
-        Git(Config.Workspace, "clone", "-q", origin, Config.CloneDir(repo));
-        Git(Config.CloneDir(repo), "config", "user.email", "t@t");
-        Git(Config.CloneDir(repo), "config", "user.name", "t");
-        return maintainer;
-    }
-
-    private static void Merge(string maintainer, Dictionary<string, string?> files)
-    {
-        foreach (var (name, text) in files)
-        {
-            var file = Path.Combine(maintainer, name);
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            if (text is null)
-                File.Delete(file);
-            else
-                Py.WriteText(file, text);
-        }
-        Git(maintainer, "add", "-A");
-        Git(maintainer, "commit", "-q", "--allow-empty", "-m", "x");
-        Git(maintainer, "push", "-q", "origin", "HEAD:main");
     }
 
     /// <summary>Every claude call answers reply; everything else is real.</summary>
@@ -92,7 +56,7 @@ internal static class SteeringTests
         Shell.Sh = (args, cwd, check, env, input, track) =>
         {
             if (!args.Contains("claude"))
-                return real(args, cwd, check, env, input, track);
+                return Real(args, cwd, check, env, input, track);
             Argv.Add(args);
             Prompts.Add(input!);
             Envs.Add(env);
@@ -100,17 +64,7 @@ internal static class SteeringTests
         };
     }
 
-    private static string Result(string text, double usd = 0) => new JsonObject { ["result"] = text, ["total_cost_usd"] = usd }.ToJsonString();
-
-    private static string After(string[] argv, string flag) => argv[Array.IndexOf(argv, flag) + 1];
-
     private static string System(string[] argv) => argv.FirstOrDefault(a => a.StartsWith("--append-system-prompt=")) ?? "";
-
-    private static JsonNode Logged(long job, string what)
-    {
-        using var con = Db.Open();
-        return Py.Loads((string)con.Rows("SELECT detail FROM steps WHERE job = $1 AND what = $2 ORDER BY rowid DESC", job, what)[0][0]!)!;
-    }
 
     private static bool Before(string text, params string[] parts)
     {
@@ -156,14 +110,6 @@ internal static class SteeringTests
         Check(Math.Abs(Db.Usage("o/prov").Usd - 0.30) < 1e-9, "priced by the provider it ran on");
         Config.Keys["deepseek"] = "";
         Setting("provider:o", null);
-    }
-
-    private static void Setting(string key, string? value)
-    {
-        using var con = Db.Open();
-        con.Exec("DELETE FROM settings WHERE key = $1", key);
-        if (value is not null)
-            con.Exec("INSERT INTO settings VALUES ($1, $2)", key, value);
     }
 
     // a task resumes its session on approve-again; the review and after steps start one per job
@@ -392,7 +338,7 @@ internal static class SteeringTests
         Check(!Directory.EnumerateDirectories(Path.Combine(Config.Workspace, "plugins"), "job-*", SearchOption.AllDirectories).Any(), "a failed job's plugin dir is gone too");
 
         // a link out of the plugin is refused, not followed: 120000 is a symlink's mode
-        var target = real(["git", "hash-object", "-w", "--stdin"], cwd: up, input: "../../../../../../etc");
+        var target = Real(["git", "hash-object", "-w", "--stdin"], cwd: up, input: "../../../../../../etc");
         Git(up, "update-index", "--add", "--cacheinfo", $"120000,{target},.claude/skills/evil/out");
         Git(up, "commit", "-qm", "link");
         Git(up, "push", "-q", "origin", "HEAD:main");
@@ -401,7 +347,7 @@ internal static class SteeringTests
 
         // nor one that only looks inside: a/up is skills/, so a/up/../.. is two above it
         foreach (var (path, to) in new[] { ("a/up", "../.."), ("out", "a/up/../..") })
-            Git(up, "update-index", "--add", "--cacheinfo", $"120000,{real(["git", "hash-object", "-w", "--stdin"], cwd: up, input: to)},.claude/skills/evil/{path}");
+            Git(up, "update-index", "--add", "--cacheinfo", $"120000,{Real(["git", "hash-object", "-w", "--stdin"], cwd: up, input: to)},.claude/skills/evil/{path}");
         Git(up, "commit", "-qm", "links");
         Git(up, "push", "-q", "origin", "HEAD:main");
         Throws<IOException>(() => InJob(c, _ => 0), "", "a link out through a link");
@@ -480,7 +426,7 @@ internal static class SteeringTests
         Shell.Sh = (args, cwd, check, env, input, track) =>
         {
             if (args is not ["git", "push", ..])
-                return real(args, cwd, check, env, input, track);
+                return Real(args, cwd, check, env, input, track);
             Check(args[2] == "https://github.com/o/r.git" && env!.ContainsKey("GH_TOKEN"), "to the URL, with the App's token");
             pushed.Add(args[^1]);
             return "";
@@ -515,7 +461,7 @@ internal static class SteeringTests
         var (pr, body) = prs[0];
         Check(pr is ["pr", "create", ..] && !pr.Contains("--draft") && After(pr, "--head") == branch && After(pr, "--base") == "main", string.Join(' ', pr));
         Check(body!.StartsWith(Steering.ConfigWarning) && body.Contains("@alice") && body.EndsWith("\n- sets `.rookery/agents/qa.md`\n- deletes `.rookery/agents/docs.md`\n- sets `.rookery/workflow.json`"), body);
-        (Shell.Sh, GitHub.Gh) = (real, gh);
+        (Shell.Sh, GitHub.Gh) = (Real, gh);
     }
 
     // what Pin() runs at job start, into a throwaway dir; the routes around it come with phase 6

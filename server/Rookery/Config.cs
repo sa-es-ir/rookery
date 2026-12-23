@@ -85,8 +85,21 @@ public static class Config
 
     public static double UsdCap { get; set; } = double.Parse(Env("USD_CAP", "20"), CultureInfo.InvariantCulture);
 
+    /// <summary>Characters of a PR's diff that go into its review prompt.</summary>
+    public static int DiffCap { get; set; } = Defaults.DiffCap;
+
+    /// <summary>Characters of a job's digest that go into the memory prompt.</summary>
+    public static int DigestCap { get; set; } = Defaults.DigestCap;
+
     /// <summary>The OS user every claude call runs as (DEPLOY.md §5b); "" = this one.</summary>
     public static string RunAs { get; set; } = Env("RUN_AS");
+
+    /// <summary>Where the CLI writes session transcripts, &lt;sid&gt;.jsonl under projects/&lt;cwd&gt;/.</summary>
+    public static string ClaudeHome { get; set; } =
+        Env("CLAUDE_CONFIG_DIR") is { Length: > 0 } dir ? dir : Path.Combine(HomeOf(RunAs), ".claude");
+
+    /// <summary>owner/name our own bugs are filed on (Bugs.Report); the App must be installed there. "" = off.</summary>
+    public static string BugRepo { get; set; } = Env("BUG_REPO");
 
     /// <summary>A file in prompts/, byte for byte.</summary>
     public static string Prompt(string file) => Py.ReadText(Path.Combine(Here, "prompts", file));
@@ -123,6 +136,10 @@ public static class Config
         }
         return home;
     }
+
+    private static string HomeOf(string user) => user == "" ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        : File.ReadLines("/etc/passwd").Select(l => l.Split(':')).FirstOrDefault(l => l[0] == user)?[5]
+            ?? throw new RookeryException($"RUN_AS names {user}, but there is no such user");
 
     private static string Env(string name, string otherwise = "") => Environment.GetEnvironmentVariable(name) ?? otherwise;
 

@@ -109,14 +109,15 @@ public static class Db
         Shell.Active[c.Repo] = new Job((long)id!);
     }
 
-    /// <summary>Appends to repo's running job; outside a job (a dry-run helper, a test) a no-op.</summary>
+    /// <summary>Appends to repo's running job; outside a job (a dry-run helper, a test) a no-op. The values are copied: a caller may log one
+    /// twice.</summary>
     public static void Step(string repo, string what, params (string Key, JsonNode? Value)[] detail)
     {
         if (!Shell.Active.TryGetValue(repo, out var job))
             return;
         using var con = Open();
         con.Exec("INSERT INTO steps VALUES ($1, $2, $3, $4)", job.Id, Now, what,
-            Py.Dumps(new JsonObject(detail.Select(d => KeyValuePair.Create(d.Key, d.Value)))));
+            Py.Dumps(new JsonObject(detail.Select(d => KeyValuePair.Create(d.Key, d.Value?.DeepClone())))));
     }
 
     /// <summary>Ends repo's running job as ok, failed or cancelled.</summary>
@@ -137,7 +138,7 @@ public static class Db
         }
     }
 
-    private static string Today() => DateTime.UtcNow.ToString("yyyy-MM-dd");
+    public static string Today() => DateTime.UtcNow.ToString("yyyy-MM-dd");
 
     private static SqliteCommand Command(SqliteConnection con, string sql, object?[] args)
     {

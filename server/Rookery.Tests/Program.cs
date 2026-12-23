@@ -1,4 +1,5 @@
-// Run: dotnet run --project server/Rookery.Tests  (no framework, no network; openssl on PATH). Ported from
+// Run: dotnet run --project server/Rookery.Tests  (no framework, no network; openssl on PATH). `run-as <user>` runs only the
+// two-user check, which run-as.sh sets a container up for. Ported from
 // test_agent.py phase by phase.
 using Rookery;
 
@@ -7,12 +8,21 @@ if (args is ["child", ..])
 
 // before Config: .env only fills unset keys
 foreach (var (key, value) in new[] { ("ROOKERY_HOME", Assert.Home), ("WEBHOOK_SECRET", "s3cr3t"), ("REPOS_ONLY", ""), ("PROVIDER", "claude"),
-    ("OWN", "o, P "), ("AGENT_USER", "rookery-agent"), ("RUN_AS", ""), ("GH_TOKEN", "x"), ("ANTHROPIC_API_KEY", "x"), ("CLIENT_SECRET", "cs") })
+    ("OWN", "o, P "), ("AGENT_USER", "rookery-agent"), ("RUN_AS", args is ["run-as", var user] ? user : ""), ("GH_TOKEN", "x"), ("ANTHROPIC_API_KEY", "x"), ("CLIENT_SECRET", "cs") })
     Environment.SetEnvironmentVariable(key, value);
 
-PureTests.Run();
-InfraTests.Run();
-SteeringTests.Run();
+_ = Sandbox.Real;   // before the first fake
+if (args is ["run-as", ..])
+{
+    FlowTests.RunAs();
+}
+else
+{
+    PureTests.Run();
+    InfraTests.Run();
+    SteeringTests.Run();
+    FlowTests.Run();
+}
 
 foreach (var file in Directory.EnumerateFiles(Assert.Temp, "*", SearchOption.AllDirectories))
     File.SetAttributes(file, FileAttributes.Normal);   // git's objects are read-only, which Windows will not delete

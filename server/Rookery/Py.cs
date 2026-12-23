@@ -123,6 +123,8 @@ public static class Py
         return new Guid(h, bigEndian: true).ToString();
     }
 
+    public static JsonArray List(IEnumerable<string> items) => [.. items.Select(i => JsonValue.Create(i))];
+
     /// <summary>json.loads(): a repeated key's last value wins, where JsonNode.Parse would throw.
     /// JsonException when it does not parse.</summary>
     public static JsonNode? Loads(string text)

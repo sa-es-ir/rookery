@@ -72,9 +72,14 @@ internal static class InfraTests
         });
         var clock = Stopwatch.StartNew();
         worker.Start();
-        while (File.ReadAllText(pids) == "" && clock.Elapsed.TotalSeconds < 20)
+        string Pid()   // shared: the child may be writing it now
+        {
+            using var reader = new StreamReader(new FileStream(pids, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            return reader.ReadToEnd();
+        }
+        while (Pid() == "" && clock.Elapsed.TotalSeconds < 20)
             Thread.Sleep(20);
-        var tool = int.Parse(File.ReadAllText(pids));
+        var tool = int.Parse(Pid());
         Check(Alive(tool) && job.Proc is not null, "claude and its tool run");
         Check(!Shell.Cancel("o/r", job.Id + 1, "bob") && !Shell.Cancel("o/x", job.Id, "bob"), "another job is not running");
         Check(Shell.Cancel("o/r", job.Id, "bob"), "cancelled");

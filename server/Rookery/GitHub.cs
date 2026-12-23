@@ -18,6 +18,11 @@ public static class GitHub
     public static readonly string[] Phases = ["rookery:planning", "rookery:awaiting-input", "rookery:awaiting-approval",
         "rookery:implementing", "rookery:reviewing", "rookery:done", "rookery:changes-wanted", "rookery:error"];
 
+    /// <summary>On an issue: plan it. ReviewLabel, on a PR: review it.</summary>
+    public const string Trigger = "rookery:trigger";
+
+    public const string ReviewLabel = "rookery:pr-review";
+
     // redirects are followed in Request(): HttpClient would drop the Authorization header on one
     private static readonly HttpClient Http = new(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -82,6 +87,19 @@ public static class GitHub
             ["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader",
             ["GIT_CONFIG_VALUE_0"] = "AUTHORIZATION: basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"x-access-token:{token}")),
         };
+    }
+
+    /// <summary>👀 on issues/… ("picked up", or "queued and running"). Cosmetic, so never fatal.</summary>
+    public static void Eyes(Ctx c, string on)
+    {
+        try
+        {
+            Api("POST", $"/repos/{c.Repo}/{on}/reactions", Token(c.Repo), new JsonObject { ["content"] = "eyes" });
+        }
+        catch (Exception e)
+        {
+            Shell.Log($"#{c.N} 👀 failed: {e.Message}");
+        }
     }
 
     /// <summary>Takes a label off an issue or a PR. REST, never `gh pr edit`: gh 2.45 (Ubuntu's) asks for classic Projects
