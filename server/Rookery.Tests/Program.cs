@@ -22,6 +22,7 @@ else
     InfraTests.Run();
     SteeringTests.Run();
     FlowTests.Run();
+    WebhookTests.Run();
 }
 
 foreach (var file in Directory.EnumerateFiles(Assert.Temp, "*", SearchOption.AllDirectories))

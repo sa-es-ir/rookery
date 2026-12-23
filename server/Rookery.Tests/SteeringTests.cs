@@ -412,7 +412,7 @@ internal static class SteeringTests
             "read fresh, and the error names the owner's file");
         Check(PinError(c, owner, new() { ["agents/auditor.md"] = "---\nname: auditor\nhooks: {}\n---\n", ["workflow.json"] = "{}" })
             .StartsWith("agents/auditor.md in o/.rookery: frontmatter `hooks`"), "and the owner's agent");
-        Config.Repos.Remove("o/.rookery");
+        Config.Repos.TryRemove("o/.rookery", out _);
     }
 
     // the portal changes config only through a PR: a commit built off to the side, checked by Steer()
@@ -471,7 +471,7 @@ internal static class SteeringTests
         Check(Web.Workflow(["o/x"], "o/r") is null, "an unseen repo's personas stay its tenant's");
         Config.Repos["o/new"] = "";
         Check(S(Web.Workflow(["o/new"], "o/new")!["error"]).Contains("still cloning"), "not cloned yet");
-        Config.Repos.Remove("o/new");
+        Config.Repos.TryRemove("o/new", out _);
         var builtIn = Rookery.Workflow.BuiltIn;
         var workflow = builtIn with
         {

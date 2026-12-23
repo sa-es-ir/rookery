@@ -9,6 +9,13 @@ public static class Web
     /// <summary>Where this instance's own App is installed.</summary>
     public static string InstallUrl => $"https://github.com/apps/{Config.Me.Replace("[bot]", "")}/installations/new";
 
+    /// <summary>Every page and API call but the webhook. url is the raw request target.</summary>
+    public static Reply Route(string method, string url) => (method, url.Split('?')[0]) switch
+    {
+        ("GET", "/healthz") => Reply.Text(200, "ok"),   // uptime checks: no session, db, gh or claude
+        _ => Reply.Text(404, "not found"),
+    };
+
     /// <summary>repo's effective workflow, from Steering.Steer(): the job's own validator, on a freshly fetched base, into a
     /// throwaway plugin directory. Null for a repo not in visible: its personas and instructions are that tenant's.</summary>
     public static JsonObject? Workflow(IReadOnlyCollection<string> visible, string repo)

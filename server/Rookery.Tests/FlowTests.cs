@@ -574,7 +574,7 @@ internal static class FlowTests
         Flows.Handle(new("pr-review", "acme/r", 8, Label: GitHub.ReviewLabel));
         Check(Ghs.Single() is var (_, args, input) && args is ["pr", "comment", "8", ..] && input!.Contains("portal.html#keys") && input.Contains("add `rookery:pr-review` again"), "on the PR");
         Check(Said.Count == 0 && Phases.Count == 0 && Calls.Count == 0, "no phase label there");
-        Config.Repos.Remove("acme/r");
+        Config.Repos.TryRemove("acme/r", out _);
     }
 
     // a job's transcripts read back, keeping calls and errors, never contents
@@ -849,7 +849,7 @@ internal static class FlowTests
         Reset();
         comments = "";
         Db.Begin(Config.Ctx("o/back", 12), "plan");
-        Config.Repos.Remove("o/shop");   // the same owner, no App on it: installing it is the first step
+        Config.Repos.TryRemove("o/shop", out _);   // the same owner, no App on it: installing it is the first step
         Plan.Notice(Config.Ctx("o/back", 12), ["o/shop"]);
         Check(Said.Single().Contains("install the Rookery App on `o/shop` (https://github.com/apps/rookery-gha/installations/new), then add it"), Said[0]);
         Db.Finish("o/back", "ok");

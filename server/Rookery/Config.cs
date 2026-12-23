@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 
@@ -41,6 +42,8 @@ public static class Config
     public static readonly string Secret = Pop("GH_TOKEN", "GITHUB_TOKEN", "ANTHROPIC_API_KEY", "WEBHOOK_SECRET") is { Length: > 0 } s ? s
         : throw new RookeryException("WEBHOOK_SECRET is not set: add it to .env");
 
+    public static readonly string ClientId = Env("CLIENT_ID");
+
     public static readonly string ClientSecret = Pop("CLIENT_SECRET");
 
     // every provider's key, used or not
@@ -56,8 +59,9 @@ public static class Config
     /// <summary>The App's bot login: filtered out, so we never answer ourselves.</summary>
     public const string Me = "rookery-gha[bot]";
 
-    /// <summary>"owner/name" to base branch: rebuilt by sync(), "" until onboard() has run.</summary>
-    public static Dictionary<string, string> Repos { get; set; } = [];
+    /// <summary>"owner/name" to base branch: rebuilt by Sync(), "" until Onboard() has run. Webhooks, workers and pages
+    /// all use it at once, and its order means nothing.</summary>
+    public static ConcurrentDictionary<string, string> Repos { get; set; } = [];
 
     public static string Workspace { get; set; } = Env("WORKSPACE", Path.Combine(Here, "work"));
 

@@ -15,8 +15,8 @@ public static class Flows
 
     private static readonly string NoKeyPr = NoKey + $"Then add `{GitHub.ReviewLabel}` again, or mention `@{Config.AgentUser}` again.";
 
-    /// <summary>Onto the repo's own queue. The queues are phase 5; until then a dry run sets this.</summary>
-    public static Action<JobSpec> Submit { get; set; } = job => throw new InvalidOperationException($"no queue for {job.Kind}");
+    /// <summary>Onto the repo's own queue; a dry run and the tests keep the jobs instead.</summary>
+    public static Action<JobSpec> Submit { get; set; } = Queues.Submit;
 
     public static void Handle(JobSpec job)
     {

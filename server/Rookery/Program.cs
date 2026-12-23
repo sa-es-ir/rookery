@@ -1,17 +1,17 @@
-// The .NET server, being ported from agent.py and web.py (ai-plans/dotnet-rewrite.md). Dry runs only: no webhook, no portal yet.
+// The .NET server, being ported from agent.py and web.py (ai-plans/dotnet-rewrite.md): the webhook and dry runs, no portal yet.
 using Rookery;
 
-if (args.Length < 2)
-{
-    Console.Error.WriteLine("Rookery's .NET server is not ready: run agent.py. A dry run works: Rookery owner/repo 12 [comment...]");
-    return 64;
-}
 if (Config.AppId == "" || !File.Exists(Config.AppKey))
 {
     Console.Error.WriteLine("set APP_ID and APP_KEY (path to the App's private key .pem) in .env");
     return 1;
 }
 Shell.CheckUmask();
+if (args.Length < 2)
+{
+    Startup.Serve();
+    return 0;
+}
 
 // `Rookery owner/repo 12 [comment...]`: a comment with @AGENT_USER reviews 12 if it is a PR, as that comment on a PR would
 // (minus the 👀: there is no comment id), and on an issue is a follow-up
