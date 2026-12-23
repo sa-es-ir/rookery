@@ -1,2 +1,3 @@
 prompts/** text eol=lf
 fixtures/** text eol=lf
+server/golden/** text eol=lf

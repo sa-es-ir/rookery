@@ -1,0 +1,2 @@
+- Python package in `textkit/`, tests in `tests/`.
+- `python` may be missing on the box: tests go unverified.

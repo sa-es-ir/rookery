@@ -32,6 +32,20 @@ for f in fixture("format.json"):   # the prompts are str.format templates: the C
     assert f["template"].format(**f["args"]) == f["out"], f["why"]
 for f in fixture("guide.json"):   # the root instructions: CLAUDE.md, else AGENTS.md
     assert agent.guide(lambda p: f["files"].get(p, "")) == (f["file"], f["text"]), f["why"]
+import uuid  # noqa: E402
+agent.KEY_SECRET, was = "fixture-secret", agent.KEY_SECRET
+CALLS = {   # fixtures/port.json: what the .NET server must match, function by function
+    "uuid5": lambda s: str(uuid.uuid5(agent.NS, s)), "mac": agent.mac, "unseal": agent.unseal,
+    "approve": lambda s: bool(agent.APPROVE.match(agent.unquoted(s))), "mention": agent.mention,
+    "named": lambda s: agent.named(agent.Ctx("o/r", 1, None, "main"), s),
+    "repo": lambda s: bool(agent.REPO.fullmatch(s)), "name": lambda s: bool(agent.NAME.fullmatch(s)),
+    "config_file": lambda s: bool(agent.CONFIG_FILE.fullmatch(s)), "conflict": lambda s: bool(agent.CONFLICT.search(s)),
+    "where": lambda s: [list(m) for m in agent.WHERE.findall(s)], "summary": agent.summary, "fold": agent.fold,
+    "splitlines": str.splitlines, "dumps": json.dumps,
+}
+for f in fixture("port.json"):
+    assert json.loads(json.dumps(CALLS[f["fn"]](*f["args"]))) == f["out"], f
+agent.KEY_SECRET = was
 
 # STATUS marker is parsed, never inferred; the rest is the comment body
 for f in fixture("marker.json"):
