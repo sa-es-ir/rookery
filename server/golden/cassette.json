@@ -1,0 +1,427 @@
+{
+ "happy": {
+  "title": "Golden run: a shout() helper — it's <b>loud</b> 🤖",
+  "body": "Add `shout(text)` to textkit: upper case, with a trailing `!`.\n\nUmlauts matter: `schön` → `SCHÖN!`.",
+  "steps": [
+   {
+    "say": null,
+    "why": "questions, with the picker JSON cut; a stray edit reverted",
+    "replies": [
+     {
+      "who": "rk:planmaker",
+      "write": {
+       "STRAY.md": [
+        "planning may not write this"
+       ]
+      },
+      "text": [
+       "One point changes the plan.",
+       "",
+       "1. Where should it live?",
+       "",
+       "STATUS: questions",
+       "",
+       "<questions>[{\"question\": \"Where should it live?\", \"options\": [\"textkit/shout.py\", \"textkit/wc.py\"]}]</questions>"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes>",
+       "- Python package in `textkit/`, tests in `tests/`.",
+       "- Prüfe: `python -m unittest` 🤖",
+       "</notes>",
+       "**STATUS: memory-updated**"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "in textkit/shout.py, please",
+    "why": "a reply resumes the plan session",
+    "replies": [
+     {
+      "who": "rk:planmaker",
+      "write": {
+       "{plans}/plan.md": [
+        "# Plan: shout()",
+        "",
+        "A new module `textkit/shout.py` — upper case plus `!`.",
+        "",
+        "Codeword: kestrel"
+       ],
+       "{plans}/tasks.md": [
+        "# Tasks",
+        "",
+        "- [ ] Add `shout()` in `textkit/shout.py`. It returns `text.upper() + \"!\"` & keeps umlauts.",
+        "- [ ] Test it in `tests/test_shout.py` 🤖"
+       ]
+      },
+      "text": [
+       "**Plan**",
+       "",
+       "- a new module",
+       "- a test",
+       "",
+       "Reply `approve` to implement.",
+       "",
+       "STATUS: plan-ready"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "approve",
+    "why": "the task loop, an unverified task, a write and a check step, the review, the draft PR",
+    "replies": [
+     {
+      "who": "sonnet",
+      "write": {
+       "textkit/shout.py": [
+        "\"\"\"Say it louder.\"\"\"",
+        "",
+        "",
+        "def shout(text: str) -> str:",
+        "    \"\"\"Return *text* in upper case with a trailing `!`.\"\"\"",
+        "    return text.upper() + \"!\""
+       ]
+      },
+      "append": {
+       "{plans}/decisions.md": [
+        "- `str.upper()` handles umlauts: no locale needed."
+       ]
+      },
+      "text": [
+       "STATUS: task-done",
+       "",
+       "Added `shout()`."
+      ]
+     },
+     {
+      "who": "sonnet",
+      "write": {
+       "tests/test_shout.py": [
+        "import unittest",
+        "",
+        "from textkit.shout import shout",
+        "",
+        "",
+        "class ShoutTest(unittest.TestCase):",
+        "    def test_umlaut(self):",
+        "        self.assertEqual(shout(\"schön\"), \"SCHÖN!\")"
+       ]
+      },
+      "text": [
+       "Wrote the test; `python` is missing on this box, so it did not run.",
+       "",
+       "STATUS: task-unverified"
+      ]
+     },
+     {
+      "who": "rk:notary",
+      "append": {
+       ".rookery/NOTES.md": [
+        "Notary was here."
+       ]
+      },
+      "text": [
+       "STATUS: step-done",
+       "Notary appended a line."
+      ]
+     },
+     {
+      "who": "rk:sentry",
+      "write": {
+       "sentry-was-here.txt": [
+        "x"
+       ]
+      },
+      "text": [
+       "STATUS: check-ok",
+       "<review>",
+       "{\"summary\":\"Sentry looked and left a file behind on purpose.\",\"findings\":[]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "rk:reviewer",
+      "text": [
+       "STATUS: review-ok",
+       "",
+       "<review>",
+       "{\"summary\":\"Sound: `shout()` does what the plan says — nothing blocks it.\",\"findings\":[{\"severity\":\"low\",\"where\":\"textkit/shout.py:6\",\"title\":\"No type check | unlike wc.py\",\"detail\":\"`count()` raises ValueError on a non-str; this raises AttributeError.\"},{\"severity\":\"low\",\"where\":\"textkit/nowhere.py:3\",\"title\":\"A place that does not exist\",\"detail\":\"Rookery marks it.\"}]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes>",
+       "- Python package in `textkit/`, tests in `tests/`.",
+       "- `python` may be missing on the box: tests go unverified.",
+       "</notes>",
+       "STATUS: memory-updated"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "@rookery-agent why upper() and not casefold()?",
+    "why": "a follow-up question: an answer on the issue, its edit reverted",
+    "replies": [
+     {
+      "who": "sonnet",
+      "write": {
+       "README.md": [
+        "an answer may not write this"
+       ]
+      },
+      "text": [
+       "`casefold()` lowers text; `upper()` is what shouting is.",
+       "",
+       "STATUS: answered"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "@rookery-agent add whisper(), its opposite",
+    "why": "a follow-up change: committed, checked, reviewed, commented on the open PR; the write step is not repeated",
+    "replies": [
+     {
+      "who": "sonnet",
+      "append": {
+       "textkit/shout.py": [
+        "",
+        "",
+        "def whisper(text: str) -> str:",
+        "    \"\"\"Return *text* in lower case.\"\"\"",
+        "    return text.lower()"
+       ],
+       "{plans}/tasks.md": [
+        "- [ ] a task a follow-up may not add"
+       ]
+      },
+      "text": [
+       "Added `whisper()` beside `shout()`.",
+       "",
+       "STATUS: changed"
+      ]
+     },
+     {
+      "who": "rk:sentry",
+      "write": {
+       "sentry-was-here.txt": [
+        "x"
+       ]
+      },
+      "text": [
+       "STATUS: check-ok",
+       "<review>",
+       "{\"summary\":\"Sentry looked and left a file behind on purpose.\",\"findings\":[]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "rk:reviewer",
+      "text": [
+       "STATUS: changes-needed",
+       "<review>",
+       "{\"summary\":\"`whisper()` has no test.\",\"findings\":[{\"severity\":\"high\",\"where\":\"textkit/shout.py:9\",\"title\":\"`whisper()` is untested\",\"detail\":\"Add a test beside `shout()`.\"}]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "@rookery-agent is schön safe? — 🤖",
+    "pr": true,
+    "why": "a review of the PR, with a note",
+    "replies": [
+     {
+      "who": "rk:pr-reviewer",
+      "text": [
+       "STATUS: minor-changes",
+       "<review>",
+       "{\"summary\":\"Two small helpers; sound.\",\"answer\":\"Yes: `str.upper()` maps ö to Ö.\",\"findings\":[{\"severity\":\"medium\",\"where\":\"tests/test_shout.py\",\"title\":\"`whisper()` has no test\",\"detail\":\"One assert is enough.\"}]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "@rookery-agent review again",
+    "pr": true,
+    "why": "the same head: no claude call, an \"Already reviewed\" comment",
+    "replies": []
+   }
+  ]
+ },
+ "failure": {
+  "title": "Golden run: a failing task, then a resume",
+  "body": "Add `VERSION.md` and `CHANGES.md`.",
+  "steps": [
+   {
+    "say": null,
+    "why": "plan-ready at once",
+    "replies": [
+     {
+      "who": "rk:planmaker",
+      "write": {
+       "{plans}/plan.md": [
+        "# Plan",
+        "",
+        "Two files.",
+        "",
+        "Codeword: kestrel"
+       ],
+       "{plans}/tasks.md": [
+        "- [ ] Add VERSION.md",
+        "- [ ] Add CHANGES.md"
+       ]
+      },
+      "text": [
+       "Two files.",
+       "",
+       "Reply `approve` to implement.",
+       "STATUS: plan-ready"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "approve",
+    "why": "task 1 is committed, task 2 fails: rookery:error, nothing pushed",
+    "replies": [
+     {
+      "who": "sonnet",
+      "write": {
+       "VERSION.md": [
+        "1.0"
+       ]
+      },
+      "text": [
+       "STATUS: task-done",
+       "Added it."
+      ]
+     },
+     {
+      "who": "sonnet",
+      "text": [
+       "STATUS: failed",
+       "",
+       "The change list is not in the issue."
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   },
+   {
+    "say": "approve",
+    "why": "it resumes at task 2 in the same session; a reply without a marker is asked once more",
+    "replies": [
+     {
+      "who": "sonnet",
+      "write": {
+       "CHANGES.md": [
+        "- first"
+       ]
+      },
+      "text": [
+       "Added CHANGES.md."
+      ]
+     },
+     {
+      "who": "sonnet",
+      "text": [
+       "STATUS: task-done"
+      ]
+     },
+     {
+      "who": "rk:notary",
+      "append": {
+       ".rookery/NOTES.md": [
+        "Notary was here."
+       ]
+      },
+      "text": [
+       "STATUS: step-done",
+       "Notary appended a line."
+      ]
+     },
+     {
+      "who": "rk:sentry",
+      "write": {
+       "sentry-was-here.txt": [
+        "x"
+       ]
+      },
+      "text": [
+       "STATUS: check-ok",
+       "<review>",
+       "{\"summary\":\"Sentry looked and left a file behind on purpose.\",\"findings\":[]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "rk:reviewer",
+      "text": [
+       "STATUS: review-ok",
+       "<review>",
+       "{\"summary\":\"Both files are there.\",\"findings\":[]}",
+       "</review>"
+      ]
+     },
+     {
+      "who": "haiku",
+      "text": [
+       "<notes></notes>",
+       "STATUS: memory-unchanged"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

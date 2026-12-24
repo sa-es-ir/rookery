@@ -91,7 +91,7 @@
 
 <script src="/flow.js"></script>
 <script>
-// Pages live in docs/<name>.md and are served by web.py at /docs/<name>.md.
+// Pages live in docs/<name>.md and are served by Web.Route() at /docs/<name>.md.
 const PAGES = [["overview", "Overview"], ["getting-started", "Getting started"],
   ["issue-template", "Issue template"], ["workflow", "Workflow"],
   ["configuration", "Configuration"], ["memory", "Repo notes"], ["keys", "API keys"], ["cli", "Local CLI"], ["safety", "Safety and limits"]];
@@ -149,7 +149,7 @@ for (const [name, title] of PAGES) {
   toc.append(a);
 }
 
-// web.py serves /docs/<name> with the page's markdown inside #page (crawlers read it as is);
+// Web.Route() serves /docs/<name> with the page's markdown inside #page (crawlers read it as is);
 // an old docs.html#<name> link lands on /docs/overview#<name>, so hop to the page it named
 const name = location.pathname.split("/")[2], hop = location.hash.slice(1);
 if (hop !== name && PAGES.some(([n]) => n === hop)) location.replace("/docs/" + hop);

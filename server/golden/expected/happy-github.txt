@@ -1,0 +1,245 @@
+######## issue comments
+
+==== rookery-gha
+One point changes the plan.
+
+1. Where should it live?
+
+==== rookery-gha
+**Plan**
+
+- a new module
+- a test
+
+Reply `approve` to implement.
+
+==== rookery-gha
+Draft PR: https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>
+
+Changes wanted by sentry — see their sections on the PR.
+
+==== rookery-gha
+`casefold()` lowers text; `upper()` is what shouting is.
+
+_Rookery reverted the edits to README.md: an answer changes nothing._
+
+==== rookery-gha
+Added `whisper()` beside `shout()`.
+
+Updated: https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>
+
+Changes wanted by sentry, the reviewer — see their sections on the PR.
+
+######## pull request
+
+title: Golden run: a shout() helper — it's <b>loud</b> 🤖
+draft: true
+feature/issue-<n> -> main
+commit: #<n> task 1: Add `shout()` in `textkit/shout.py`. It returns `text.upp… / …er() + "!"` & keeps umlauts.
+commit: #<n> task 2: Test it in `tests/test_shout.py` 🤖
+commit: #<n> step notary
+commit: #<n> follow-up: add whisper(), its opposite
+---- body
+> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/`, or the root `CLAUDE.md` or `AGENTS.md`). Once merged, it steers how Rookery works on this repo.
+
+<details><summary>📋 Plan</summary>
+
+# Plan: shout()
+
+A new module `textkit/shout.py` — upper case plus `!`.
+
+Codeword: kestrel
+
+</details>
+
+## ⚠️ Not verified here
+
+**Task 2.** Wrote the test; `python` is missing on this box, so it did not run.
+
+## Tasks
+
+<details><summary>✅ 1. Add shout() in textkit/shout.py.</summary>
+
+> Add `shout()` in `textkit/shout.py`. It returns `text.upper() + "!"` & keeps umlauts.
+
+Added `shout()`.
+
+</details>
+
+<details><summary>⚠️ 2. Test it in tests/test_shout.py 🤖</summary>
+
+> Test it in `tests/test_shout.py` 🤖
+
+Wrote the test; `python` is missing on this box, so it did not run.
+
+</details>
+
+## 🤖 Notary agent · write
+
+Notary appended a line.
+
+## 🤖 Sentry agent · check
+
+### 🟢 Looks good
+
+✅ **No findings**
+
+Sentry looked and left a file behind on purpose.
+
+<sub>rk:sentry</sub>
+
+_Rookery reverted this check's edits to sentry-was-here.txt: a check is read-only._
+
+
+## 🤖 Reviewer agent
+
+### 🟢 Looks good
+
+🔎 **2 findings** · ⚪ 2 low
+
+Sound: `shout()` does what the plan says — nothing blocks it.
+
+| # | Severity | Where | Finding |
+|---|---|---|---|
+| 1 | ⚪ low | `textkit/shout.py:6` | No type check \| unlike wc.py |
+| 2 | ⚪ low | `textkit/nowhere.py:3` ❔ | A place that does not exist |
+
+❔ Rookery did not find this file or line in the code. Check it by hand.
+
+<details><summary>Details</summary>
+
+**1. No type check \| unlike wc.py**
+
+`count()` raises ValueError on a non-str; this raises AttributeError.
+
+**2. A place that does not exist**
+
+Rookery marks it.
+
+</details>
+
+<sub>rk:reviewer</sub>
+
+
+Closes #<n>
+
+---
+workflow: sa-es-ir/rookery-throwaway-2@<sha> · steps: notary, sentry
+
+==== comment, rookery-gha
+> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/`, or the root `CLAUDE.md` or `AGENTS.md`). Once merged, it steers how Rookery works on this repo.
+
+## 🤖 Follow-up
+
+> add whisper(), its opposite
+
+Added `whisper()` beside `shout()`.
+
+## 🤖 Sentry agent · check
+
+### 🟢 Looks good
+
+✅ **No findings**
+
+Sentry looked and left a file behind on purpose.
+
+<sub>rk:sentry</sub>
+
+_Rookery reverted this check's edits to sentry-was-here.txt: a check is read-only._
+
+
+## 🤖 Reviewer agent
+
+### 🔴 Changes needed
+
+🔎 **1 finding** · 🔴 1 high
+
+`whisper()` has no test.
+
+| # | Severity | Where | Finding |
+|---|---|---|---|
+| 1 | 🔴 high | `textkit/shout.py:9` | `whisper()` is untested |
+
+<details><summary>Details</summary>
+
+**1. `whisper()` is untested**
+
+Add a test beside `shout()`.
+
+</details>
+
+<sub>rk:reviewer</sub>
+
+
+Closes #<n>
+
+---
+workflow: sa-es-ir/rookery-throwaway-2@<sha> · steps: notary, sentry
+
+==== comment, rookery-gha
+Already reviewed at `<short>`. Push a change, or mention @rookery-agent with a note, to review again.
+
+==== review, rookery-gha, COMMENTED
+## 🟡 Minor changes
+
+🔎 **1 finding** · 🟡 1 medium
+
+Two small helpers; sound.
+
+> **Your note:** Yes: `str.upper()` maps ö to Ö.
+
+| # | Severity | Where | Finding |
+|---|---|---|---|
+| 1 | 🟡 medium | `tests/test_shout.py` | `whisper()` has no test |
+
+<details><summary>Details</summary>
+
+**1. `whisper()` has no test**
+
+One assert is enough.
+
+</details>
+
+<sub>rk:pr-reviewer</sub>
+
+
+######## diff
+
+diff --git a/.rookery/NOTES.md b/.rookery/NOTES.md
+index a333b05..f0152d1 100644
+--- a/.rookery/NOTES.md
++++ b/.rookery/NOTES.md
+@@ -1 +1,2 @@
+ Notary was here.
++Notary was here.
+diff --git a/tests/test_shout.py b/tests/test_shout.py
+new file mode 100644
+index 0000000..585f91e
+--- /dev/null
++++ b/tests/test_shout.py
+@@ -0,0 +1,8 @@
++import unittest
++
++from textkit.shout import shout
++
++
++class ShoutTest(unittest.TestCase):
++    def test_umlaut(self):
++        self.assertEqual(shout("schön"), "SCHÖN!")
+diff --git a/textkit/shout.py b/textkit/shout.py
+new file mode 100644
+index 0000000..56bfd8b
+--- /dev/null
++++ b/textkit/shout.py
+@@ -0,0 +1,11 @@
++"""Say it louder."""
++
++
++def shout(text: str) -> str:
++    """Return *text* in upper case with a trailing `!`."""
++    return text.upper() + "!"
++
++
++def whisper(text: str) -> str:
++    """Return *text* in lower case."""
++    return text.lower()

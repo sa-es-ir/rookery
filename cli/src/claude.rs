@@ -1,4 +1,4 @@
-//! One `claude` call, as agent.py's claude() makes it, minus the server's parts (sudo, owner keys,
+//! One `claude` call, as the server's Claude.Run() makes it, minus the server's parts (sudo, owner keys,
 //! daily caps). The harness is the user's own `claude`: on its own login, or on the provider and key
 //! `rookery config` set (config.rs).
 use crate::text::{fmt, marker, prompt, unfence};
@@ -55,7 +55,7 @@ impl Job {
         crate::memory::ran(r, self.n, self.run);
     }
 
-    /// agent.py's pin(): what steers the agent, from `base` at `sha`, read once at the run's
+    /// The server's Steering.Pin(): what steers the agent, from `base` at `sha`, read once at the run's
     /// start, never from the worktree; the repo notes with it. Logged as the `base` step.
     /// -> the workflow.
     pub fn pin(&mut self, r: &crate::Repo, base: &str, sha: &str) -> Result<Value, String> {
@@ -97,7 +97,7 @@ pub fn now() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
 
-/// agent.py's NS: a session id is uuid5(NS, "<repo>#<n>/<key>"), so re-running resumes it.
+/// As the server's Py.Uuid5(): a session id is uuid5(NS, "<repo>#<n>/<key>"), so re-running resumes it.
 pub fn sid(name: &str) -> String {
     Uuid::new_v5(&Uuid::NAMESPACE_DNS, name.as_bytes()).to_string()
 }
@@ -181,7 +181,7 @@ pub fn claude(job: &mut Job, prompt_: &str, key: &str, resume: bool, slot: &Valu
         return Err(format!("This run hit its --max-usd of ${:.2} (spent ${:.2}). Nothing more ran; \
                             run it again with a higher --max-usd to go on.", job.max_usd, job.spent));
     }
-    // read once per call and used for its env, its price and its step, as agent.py's claude() does
+    // read once per call and used for its env, its price and its step, as the server's Claude.Run() does
     let (provider, api_key) = crate::config::active()?;
     let env = crate::config::env(&provider, api_key.as_deref());
     let (mut cmd, p, sid, system) = argv(job, prompt_, key, resume, slot, per_job);
@@ -497,7 +497,7 @@ mod tests {
 
     #[test]
     fn session_ids_match_the_server() {
-        // agent.py: uuid.uuid5(NS, "o/r#12/plan") with NS = 6ba7b810-9dad-11d1-80b4-00c04fd430c8
+        // The server: uuid.uuid5(NS, "o/r#12/plan") with NS = 6ba7b810-9dad-11d1-80b4-00c04fd430c8
         assert_eq!(sid("o/r#12/plan"), "dd590912-484d-5f45-b801-a6c166393b59");
     }
 }

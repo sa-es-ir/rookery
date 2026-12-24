@@ -111,7 +111,7 @@
 </div>
 
 <script>
-// ponytail: all state in memory, no persistence and no backend. Wire to agent.py when the shapes settle.
+// ponytail: all state in memory, no persistence and no backend. Wire to the server when the shapes settle.
 const AGENTS = [
   {id:'planmaker',   role:'plan',   model:'opus',   on:true,  desc:'Turns a GitHub issue into a plan and an ordered task list. Writes agent-plans/&lt;n&gt;/ and nothing else.'},
   {id:'implementer', role:'task',   model:'sonnet', on:true,  desc:'Works one task from tasks.md per session. Runs with no persona on purpose — the default harness plus the deny rules is the point.'},

@@ -1,0 +1,471 @@
+######## 1. (labelled): questions, with the picker JSON cut; a stray edit reverted
+
+==== job 1: plan, ok, title Golden run: a shout() helper — it's <b>loud</b> 🤖
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ]
+}
+phase {
+  "label": "rookery:planning"
+}
+claude {
+  "key": "plan",
+  "status": "questions",
+  "usd": 0.01,
+  "agent": "planmaker",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-1>"
+}
+phase {
+  "label": "rookery:awaiting-input"
+}
+==== job 2: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-updated",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-2>"
+}
+remembered {
+  "chars": 82,
+  "sha": "<short>",
+  "source": 1
+}
+
+labels: rookery:awaiting-input
+
+######## 2. in textkit/shout.py, please: a reply resumes the plan session
+
+==== job 3: reply, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "82, c850881aba6f"
+}
+phase {
+  "label": "rookery:planning"
+}
+claude {
+  "key": "plan",
+  "status": "plan-ready",
+  "usd": 0.01,
+  "agent": "planmaker",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-1>"
+}
+phase {
+  "label": "rookery:awaiting-approval"
+}
+==== job 4: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-3>"
+}
+
+labels: rookery:awaiting-approval
+
+######## 3. approve: the task loop, an unverified task, a write and a check step, the review, the draft PR
+
+==== job 5: implement, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "82, c850881aba6f"
+}
+phase {
+  "label": "rookery:implementing"
+}
+task {
+  "i": 1,
+  "of": 2,
+  "text": "Add `shout()` in `textkit/shout.py`. It returns `text.upper() + \"!\"` & keeps umlauts."
+}
+claude {
+  "key": "task-0",
+  "status": "task-done",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-4>"
+}
+tick {
+  "i": 1,
+  "of": 2
+}
+commit {
+  "i": 1,
+  "sha": "<short>"
+}
+task {
+  "i": 2,
+  "of": 2,
+  "text": "Test it in `tests/test_shout.py` \uD83E\uDD16"
+}
+claude {
+  "key": "task-1",
+  "status": "task-unverified",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-5>"
+}
+tick {
+  "i": 2,
+  "of": 2
+}
+commit {
+  "i": 2,
+  "sha": "<short>"
+}
+step {
+  "agent": "notary",
+  "mode": "write"
+}
+claude {
+  "key": "step-notary",
+  "status": "step-done",
+  "usd": 0.01,
+  "agent": "notary",
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-6>"
+}
+commit {
+  "step": "notary",
+  "sha": "<short>"
+}
+step {
+  "agent": "sentry",
+  "mode": "check"
+}
+claude {
+  "key": "step-sentry",
+  "status": "check-ok",
+  "usd": 0.01,
+  "agent": "sentry",
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-7>"
+}
+reverted {
+  "agent": "sentry",
+  "paths": [
+    "sentry-was-here.txt"
+  ]
+}
+phase {
+  "label": "rookery:reviewing"
+}
+claude {
+  "key": "review",
+  "status": "review-ok",
+  "usd": 0.01,
+  "agent": "reviewer",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-8>"
+}
+push {
+  "branch": "feature/issue-<n>"
+}
+pr {
+  "url": "https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>"
+}
+phase {
+  "label": "rookery:changes-wanted"
+}
+==== job 6: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-updated",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-9>"
+}
+remembered {
+  "chars": 109,
+  "sha": "<short>",
+  "source": 5
+}
+
+labels: rookery:changes-wanted
+
+######## 4. @rookery-agent why upper() and not casefold()?: a follow-up question: an answer on the issue, its edit reverted
+
+==== job 7: follow-up, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+claude {
+  "key": "follow-up",
+  "status": "answered",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-10>"
+}
+reverted {
+  "paths": [
+    "README.md"
+  ]
+}
+==== job 8: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-11>"
+}
+
+labels: rookery:changes-wanted
+
+######## 5. @rookery-agent add whisper(), its opposite: a follow-up change: committed, checked, reviewed, commented on the open PR; the write step is not repeated
+
+==== job 9: follow-up, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+claude {
+  "key": "follow-up",
+  "status": "changed",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-12>"
+}
+commit {
+  "sha": "<short>"
+}
+step {
+  "agent": "sentry",
+  "mode": "check"
+}
+claude {
+  "key": "step-sentry",
+  "status": "check-ok",
+  "usd": 0.01,
+  "agent": "sentry",
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-13>"
+}
+reverted {
+  "agent": "sentry",
+  "paths": [
+    "sentry-was-here.txt"
+  ]
+}
+phase {
+  "label": "rookery:reviewing"
+}
+claude {
+  "key": "review",
+  "status": "changes-needed",
+  "usd": 0.01,
+  "agent": "reviewer",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-14>"
+}
+push {
+  "branch": "feature/issue-<n>"
+}
+pr {
+  "url": "https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>"
+}
+phase {
+  "label": "rookery:changes-wanted"
+}
+==== job 10: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-15>"
+}
+
+labels: rookery:changes-wanted
+
+######## 6. @rookery-agent is schön safe? — 🤖: a review of the PR, with a note
+
+==== job 11: pr-review, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+claude {
+  "key": "pr-review",
+  "status": "minor-changes",
+  "usd": 0.01,
+  "agent": "pr-reviewer",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-16>"
+}
+posted {
+  "verdict": "minor-changes",
+  "head": "<sha>"
+}
+==== job 12: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-17>"
+}
+
+labels: rookery:changes-wanted
+
+######## 7. @rookery-agent review again: the same head: no claude call, an "Already reviewed" comment
+
+==== job 13: pr-review, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+skipped {
+  "head": "<sha>"
+}
+
+labels: rookery:changes-wanted
+

@@ -1,0 +1,114 @@
+######## issue comments
+
+==== rookery-gha
+Two files.
+
+Reply `approve` to implement.
+
+==== rookery-gha
+Agent error:
+
+```
+task 2 (Add CHANGES.md) reported failed:
+
+The change list is not in the issue.
+```
+
+==== rookery-gha
+Draft PR: https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>
+
+Changes wanted by sentry — see their sections on the PR.
+
+######## pull request
+
+title: Golden run: a failing task, then a resume
+draft: true
+feature/issue-<n> -> main
+commit: #<n> task 1: Add VERSION.md
+commit: #<n> task 2: Add CHANGES.md
+commit: #<n> step notary
+---- body
+> ⚠ This PR changes agent configuration (`.rookery/`, `.claude/`, or the root `CLAUDE.md` or `AGENTS.md`). Once merged, it steers how Rookery works on this repo.
+
+<details><summary>📋 Plan</summary>
+
+# Plan
+
+Two files.
+
+Codeword: kestrel
+
+</details>
+
+## Tasks
+
+<details><summary>✅ 1. Add VERSION.md</summary>
+
+> Add VERSION.md
+
+</details>
+
+<details><summary>✅ 2. Add CHANGES.md</summary>
+
+> Add CHANGES.md
+
+Added CHANGES.md.
+
+</details>
+
+## 🤖 Notary agent · write
+
+Notary appended a line.
+
+## 🤖 Sentry agent · check
+
+### 🟢 Looks good
+
+✅ **No findings**
+
+Sentry looked and left a file behind on purpose.
+
+<sub>rk:sentry</sub>
+
+_Rookery reverted this check's edits to sentry-was-here.txt: a check is read-only._
+
+
+## 🤖 Reviewer agent
+
+### 🟢 Looks good
+
+✅ **No findings**
+
+Both files are there.
+
+<sub>rk:reviewer</sub>
+
+
+Closes #<n>
+
+---
+workflow: sa-es-ir/rookery-throwaway-2@<sha> · steps: notary, sentry
+
+######## diff
+
+diff --git a/.rookery/NOTES.md b/.rookery/NOTES.md
+index a333b05..f0152d1 100644
+--- a/.rookery/NOTES.md
++++ b/.rookery/NOTES.md
+@@ -1 +1,2 @@
+ Notary was here.
++Notary was here.
+diff --git a/CHANGES.md b/CHANGES.md
+new file mode 100644
+index 0000000..5029a56
+--- /dev/null
++++ b/CHANGES.md
+@@ -0,0 +1 @@
++- first
+diff --git a/VERSION.md b/VERSION.md
+new file mode 100644
+index 0000000..d3827e7
+--- /dev/null
++++ b/VERSION.md
+@@ -0,0 +1 @@
++1.0

@@ -5,43 +5,48 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```
-python test_agent.py                       # the whole test suite (asserts, no framework, no network)
-python agent.py                            # webhook + portal on 127.0.0.1:$PORT (default 8787)
+dotnet run --project server/Rookery.Tests                          # the whole test suite (asserts, no framework, no network)
+dotnet run --project server/Rookery                                # webhook + portal on 127.0.0.1:$PORT (default 8787)
 npx smee-client --url https://smee.io/<ch> --target http://127.0.0.1:8787/
-python agent.py owner/repo 12              # dry run: plan issue 12 as if just labelled
-python agent.py owner/repo 12 approve      # dry run: run the task loop, push, open the draft PR
-python agent.py owner/repo 12 use sqlite   # dry run: anything else is fed back as a developer reply
-python agent.py owner/repo 12 @rookery-agent check the migration   # dry run: review PR 12
+dotnet run --project server/Rookery -- owner/repo 12               # dry run: plan issue 12 as if just labelled
+dotnet run --project server/Rookery -- owner/repo 12 approve       # dry run: run the task loop, push, open the draft PR
+dotnet run --project server/Rookery -- owner/repo 12 use sqlite    # dry run: anything else is fed back as a developer reply
+dotnet run --project server/Rookery -- owner/repo 12 @rookery-agent check the migration   # dry run: review PR 12
 ```
 
-There is no build, no lint, no dependency install — stdlib only, plus the `gh`, `claude`
-and `openssl` CLIs on PATH. The exception is the local CLI in `cli/` (Rust, `docs/cli.md`):
-`cargo test --manifest-path cli/Cargo.toml` runs the same `fixtures/` as `test_agent.py`, so
+The server needs the .NET 11 SDK to build, and the `gh`, `claude` and `openssl` CLIs on PATH.
+`ROOKERY_HOME` is the folder with `.env`, `ui/`, `prompts/`, `docs/`, `agents/` and `skills/`
+(default: the binary's own folder); set it to the repo root for the commands above, except the
+tests, which find it. The local CLI is in `cli/` (Rust, `docs/cli.md`):
+`cargo test --manifest-path cli/Cargo.toml` runs the same `fixtures/` as the server's tests, so
 run both after changing `prompts/` or `fixtures/`. A release is a tag `rookery-cli-v<version>`
 (bump `cli/Cargo.toml` first): `.github/workflows/release.yml` builds the binaries and installers
 with `cargo-dist` (`dist-workspace.toml`; after a config change run `dist generate`, never edit
 `release.yml` by hand), then `publish-crates.yml` publishes `rookery-cli` to crates.io
-(`CARGO_REGISTRY_TOKEN` secret). The dry-run forms go through the same `handle()` as the webhook; only the
+(`CARGO_REGISTRY_TOKEN` secret). The dry-run forms go through the same `Flows.Handle()` as the webhook; only the
 transport differs, so use them instead of standing up smee to test a change.
 
-`.env` is gitignored and required at import time (`agent.py` reads
-`WEBHOOK_SECRET` from the environment at module level). `test_agent.py` sets it
-_before_ `import agent` for that reason — keep that ordering if you add tests.
+`.env` is gitignored and required at startup: `Config` reads it, and `WEBHOOK_SECRET` from the
+environment, in its static initialisers. `server/Rookery.Tests/Program.cs` sets the environment
+_before_ anything touches `Config` for that reason — keep that ordering if you add tests.
+`server/golden/` runs the dry-run forms on a sandbox repo with a fake `claude`; see its header.
 
 ## Architecture
 
-Two files. `agent.py` is the pipeline; `web.py` is everything HTTP on one
-`ThreadingHTTPServer`: the webhook (`Handler.do_POST` on `/`, verifies the HMAC, drops a
-repeated `X-GitHub-Delivery` via `fresh()`, never blocks on a job), GitHub sign-in, the JSON
+One project, `server/Rookery`, one namespace (`Rookery`: `Bugs.Frames()` finds our own frames by
+it), files grouped in folders: `Web/` (HTTP, sign-in, API, stats, the webhook), `Flows/` (one file
+per flow, plus `Queues` and `Notes`), `Agent/` (the `claude` call, providers, steering), `Git/`
+(GitHub, repos, worktrees), `Core/` (config, db, processes, startup, bugs, texts). `Type.Member`
+below is `Type.cs` in one of them. Everything HTTP is on one Kestrel (`Server.Listen()`): the
+webhook (POST on `/`: `Webhook.Signed()` checks the HMAC, `Webhook.Take()` runs once GitHub has its
+answer, drops a repeated `X-GitHub-Delivery` via `Webhook.Fresh()` and never blocks on a job), GitHub sign-in, the JSON
 API, the static `ui/` files and the product docs (`docs/*.md` at `/docs/<name>.md`, rendered
-by `ui/docs.html`, written in STE-style English). `route()` is the whole non-webhook app as a function of
-(method, url, headers), which is how `test_agent.py` drives it. `agent.py`'s `__main__`
-re-imports itself as `agent` before `main()`, so `web.py`'s `import agent` is the same
-module, not a second copy. The webhook hands jobs to `submit()`, which puts each on its repo's
-own queue in `queues`; the repo's daemon `worker()` is started lazily on its first job. Repos
-run in parallel, but within a repo it is still one job at a time — deliberate, since two jobs
-on one issue would race on its worktree and labels. A worker whose last job was `offboard`
-exits under `qlock`, so a job submitted at that moment gets a fresh worker, never a dead one.
+by `ui/docs.html`, written in STE-style English). `Web.Route()` is the whole non-webhook app as a function of
+the request, which is how the tests drive it. The webhook hands jobs to `Queues.Submit()`, which
+puts each on its repo's own queue; a repo's `Queues.Work()` thread starts on its first job and
+ends when the queue is empty, both under one lock, so a job never lands on a worker that is
+leaving. Repos run in parallel, but within a repo it is still one job at a time — deliberate,
+since two jobs on one issue would race on its worktree and labels.
 
 **The local CLI** (`cli/`, the `rookery` binary) is a second pipeline: the same flow on a local
 repo, with no GitHub, no App and no account. It compiles in `prompts/` and `agents/` + `skills/`
@@ -51,11 +56,11 @@ together. Items are numbered per repo in `<git-common-dir>/rookery/` (state, `ru
 worktrees under `~/.rookery/worktrees/`; it never pushes. What it ports and drops is in
 `docs/cli.md`.
 
-**This repo is the orchestrator, never the target** — one exception: `BUG_REPO` (`.env`, unset = off) may be this repo, so `report()` files orchestrator bugs on it with `rookery:trigger` and it plans its own fix in `$WORKSPACE/repos/…`, never in the running checkout (a human still approves and merges). `REPOS` maps `owner/name` → base branch
-and is never written to disk: `sync()` rebuilds it at startup from the App's installations
+**This repo is the orchestrator, never the target** — one exception: `BUG_REPO` (`.env`, unset = off) may be this repo, so `Bugs.Report()` files orchestrator bugs on it with `rookery:trigger` and it plans its own fix in `$WORKSPACE/repos/…`, never in the running checkout (a human still approves and merges). `Config.Repos` maps `owner/name` → base branch
+and is never written to disk: `Repos.Sync()` rebuilds it at startup from the App's installations
 (`default_branch` is the base) — only the listing: a repo already cloned is live with no call of
 its own, a new one gets an `onboard` job (clone + labels) like an install event — and `installation` / `installation_repositories` events
-keep it current — `enqueue()` adds or drops the repo at once and queues an `onboard` /
+keep it current — `Webhook.Enqueue()` adds or drops the repo at once and queues an `onboard` /
 `offboard` job on that repo's queue, so a trigger that arrives while the clone is still
 being made is queued behind it. Clones live at `$WORKSPACE/repos/<owner>_<repo>`; `Ctx` (repo, issue number,
 clone path, base branch) is threaded through every function. Each issue gets its own
@@ -63,90 +68,97 @@ clone path, base branch) is threaded through every function. Each issue gets its
 repos can share an issue number.
 
 **Retention.** A closed PR from the bot on `feature/issue-<n>` removes that worktree
-(`drop_worktree()`); a repo leaving the installation removes its clone and all its
-worktrees (`offboard()`). Both refuse — log and skip — when `unpushed()` finds a branch
+(`Repos.DropWorktree()`); a repo leaving the installation removes its clone and all its
+worktrees (`Repos.Offboard()`). Both refuse — log and skip — when `Repos.Unpushed()` finds a branch
 with commits on no remote-tracking ref. The push goes to a URL, which updates no such
-ref, so `implement()` records `refs/remotes/origin/<branch>` itself right after it.
-`offboard()` also deletes the repo's notes (below).
+ref, so `Implement.Run()` records `refs/remotes/origin/<branch>` itself right after it.
+`Repos.Offboard()` also deletes the repo's notes (below).
 
-**Repo memory.** One notes file per repo at `memory_file()` =
+**Repo memory.** One notes file per repo at `Config.MemoryFile()` =
 `$WORKSPACE/memory/<owner>_<repo>.md`, never in the target repo. After every
-plan/reply/implement/pr-review job that ends `ok` or `failed` (not cancelled), `handle()`
-submits a `memory` job to the repo's queue → `remember()`: `digest()` reads that job's
-`claude` steps back from their transcripts (`CLAUDE_HOME/projects/*/<sid>.jsonl`, found by the
+plan/reply/implement/pr-review job that ends `ok` or `failed` (not cancelled), `Flows.Handle()`
+submits a `memory` job to the repo's queue → `Notes.Remember()`: `Notes.Digest()` reads that job's
+`claude` steps back from their transcripts (`$CLAUDE_CONFIG_DIR/projects/*/<sid>.jsonl`, found by the
 `sid` each `claude` step logs) and keeps tool calls, failed calls' first lines and each last
-reply — never file contents or successful output — up to `DIGEST_CAP`; one `MEMORY_SLOT` call
-(haiku, `--max-turns 1`, `--tools ""`, empty temp cwd, no plugin, `REMEMBER` prompt) returns the
+reply — never file contents or successful output — up to `digest_cap` (`prompts/defaults.json`); one `memory_slot` call
+(haiku, `--max-turns 1`, `--tools ""`, empty temp cwd, no plugin, `remember.md` prompt) returns the
 notes between `<notes>` tags; the orchestrator checks the `STATUS` and writes the file. Notes over
-`MEMORY_CAP` get `MEMORY_REWRITES` `REWRITE` calls (same slot, `key="memory-rewrite"`), then are cut
+`memory_cap` get `memory_rewrites` `rewrite.md` calls (same slot, key `memory-rewrite`), then are cut
 at the last line break under the cap: length never fails the job. A failed check keeps the old
 notes; a memory job never comments or sets a label.
-`pin()` reads the file into `active[repo]["memory"]`, logs its size and sha in the `base` step,
-and `claude()` appends it (`MEMORY_NOTE`) between `CLAUDE.md` and the slot instructions; if the
+`Steering.Pin()` reads the file into the job's `Memory` (`Shell.Active[repo]`), logs its size and sha in the `base` step,
+and `Claude.Run()` appends it (`memory-note.md`) between `CLAUDE.md` and the slot instructions; if the
 three would pass 64 KB, the notes are left out for that job, never failing it. `MEMORY=0`
 turns off reading and writing. The portal's `GET`/`DELETE /api/repos/<o>/<r>/memory` shows
-and clears them (clear needs `can_write()`).
+and clears them (clear needs `GitHub.CanWrite()`).
 
 **State lives on GitHub and in the target repo, not here.** The `rookery:*` labels _are_ the
-state machine (`PHASES`), advanced only via `set_phase()`, which removes stale phase labels.
+state machine (`GitHub.Phases`), advanced only via `GitHub.SetPhase()`, which removes stale phase labels.
 Per-issue files can live in `agent-plans/<n>/` inside the target repo — `plan.md`, `tasks.md`,
 `decisions.md` — and are committed and pushed with the change so they land in the PR. A repo
-with `local_plans` on (the default) keeps them at `wt_root/plans-<n>/` instead (`plans()`): never committed,
+with `local_plans` on (the default) keeps them at `Config.WtRoot()`'s `plans-<n>/` instead (`Plan.Dir()`): never committed,
 passed to `claude` by `--add-dir`, the plan call keeps nothing in the worktree, removed with the
-worktree. Wherever an issue's plan already is wins, outside first; `frozen()` restores `tasks.md`
+worktree. Wherever an issue's plan already is wins, outside first; `Plan.Frozen()` restores `tasks.md`
 around the review, `after` steps and follow-ups, since git cannot revert it out there.
 
-**Repo settings.** `REPO_SETTINGS` (`local_plans` on, `review_prs` off), one JSON row
-`repo:<owner/repo>` in `settings`, read by `repo_settings()`, set by
-`POST /api/repos/<o>/<r>/settings` (`can_write()`), dropped by `offboard()`. Not in
-`workflow.json`: `enqueue()` reads `review_prs` on the webhook thread, with no fetch. Nothing
-local persists between runs: Claude session ids are `uuid5(NS, "repo#n/key")`, so re-running
-the same issue resumes the same session. The review and `after` steps pass `per_job=True`,
+**Repo settings.** `RepoSettings` (`local_plans` on, `review_prs` off), one JSON row
+`repo:<owner/repo>` in `settings`, read by `Db.RepoSettings()`, set by
+`POST /api/repos/<o>/<r>/settings` (`GitHub.CanWrite()`), dropped by `Repos.Offboard()`. Not in
+`workflow.json`: `Webhook.Enqueue()` reads `review_prs` on the webhook thread, with no fetch. Nothing
+local persists between runs: Claude session ids are `Py.Uuid5("repo#n/key")`, so re-running
+the same issue resumes the same session. The review and `after` steps pass `perJob: true`,
 which adds the job id: they re-run whole on every approve, and a resumed one repeats its last
 verdict instead of looking again.
 
-Flow: label `rookery:trigger` → `plan()` (`rookery:planning`) → either `rookery:awaiting-input`
-(a reply re-enters `plan(resume=True)`, same session) or `rookery:awaiting-approval` → an
-`approve` comment from someone with write access → `implement()` → `rookery:reviewing` → `rookery:done` /
+Flow: label `rookery:trigger` → `Plan.Run()` (`rookery:planning`) → either `rookery:awaiting-input`
+(a reply re-enters `Plan.Run(resume: true)`, same session) or `rookery:awaiting-approval` → an
+`approve` comment from someone with write access → `Implement.Run()` → `rookery:reviewing` → `rookery:done` /
 `rookery:changes-wanted` (a `changes-needed` verdict) / `rookery:error`.
 
 **Follow-up.** Once the PR is open (`rookery:done` / `rookery:changes-wanted`, or `rookery:error`
-so a failed follow-up can be asked again), a `continue` job whose comment is a `mention()` runs
-`follow_up()` (`act` `follow-up`); anything else there does nothing. `handle()` routes in order — `APPROVE` → `implement()`, `awaiting-*` → `plan()`,
+so a failed follow-up can be asked again), a `continue` job whose comment is a `Texts.Mention()` runs
+`FollowUp.Run()` (`act` `follow-up`); anything else there does nothing. `Flows.Handle()` routes in order — `Texts.Approves()` → `Implement.Run()`, `awaiting-*` → `Plan.Run()`,
 then the mention — reading the phase when the job runs, not when the comment came. It 👀s the
-comment, needs an open PR on `feature/issue-<n>` (else `NO_PR`), fetches its head and moves the
-worktree up to it with `--ff-only` (never `worktree()`, whose `-B` would reset the branch; a
+comment, needs an open PR on `feature/issue-<n>` (else `FollowUp.NoPr`), fetches its head and moves the
+worktree up to it with `--ff-only` (never `Worktrees.Worktree()`, whose `-B` would reset the branch; a
 missing worktree is re-added at the PR head; diverged raises, never forces). Base is merged
 (`#<n> merge <base>`, by the orchestrator) only when the PR is `CONFLICTING` / `BEHIND` or the
-note names base, so a question stays a question; conflicted files go into `FOLLOW_UP` with the
-merge left in progress. One `claude` call, `slot="task"`, `key="follow-up"`, `per_job=True`,
-replies `FOLLOW_VERDICTS`; the worktree holds it to that: `answered` is reverted
-(`keep_plans_only(keep=())`) and invalid with conflicts open, `changed` is refused while a
-conflicted file holds a `CONFLICT` marker, then committed (the merge commit, or `#<n>
+note names base, so a question stays a question; conflicted files go into `follow-up.md` with the
+merge left in progress. One `claude` call, slot `task`, key `follow-up`, `perJob: true`,
+replies `follow_verdicts`; the worktree holds it to that: `answered` is reverted
+(`Plan.RevertAll()`) and invalid with conflicts open, `changed` is refused while a
+conflicted file holds a `Texts.Conflict` marker, then committed (the merge commit, or `#<n>
 follow-up: <note>`), with `tasks.md` restored so a follow-up adds no tasks. Any raise aborts
-the merge and reverts the worktree. HEAD past `origin/feature/issue-<n>` → `publish()`
-(implement()'s tail: `after` steps, review, push, the sections as a comment on the open PR);
+the merge and reverts the worktree. HEAD past `origin/feature/issue-<n>` → `Implement.Publish()`
+(`Implement.Run()`'s tail: `after` steps, review, push, the sections as a comment on the open PR);
 else the answer goes on the issue, phase unchanged.
 
-**Named roles are plugin agents, `--agent rk:<name>`.** `planmaker` runs `plan()`,
+**Follow-up on the PR (the server only, not the CLI).** A mention with a note on a PR
+by `Config.Me` from `feature/issue-<n>` (`Webhook.IssueOf()`, a lookup only when the payload's author is
+`Config.Me`) is a `continue` job for issue n with `Pr` set; without a note it is a `pr-review`, as on any
+other PR. `Flows.Continue()` skips `Texts.Approves()` and `awaiting-*` when `Pr` is set, so nothing on a PR ever
+approves or re-plans. `Ctx.Pr` sends every `GitHub.Comment()` of the job to the PR (`gh pr comment`);
+phase labels and the run log stay the issue's. A change is told once, by `Implement.Publish()`'s sections.
+
+**Named roles are plugin agents, `--agent rk:<name>`.** `planmaker` runs `Plan.Run()`,
 `reviewer` runs the review pass, `scope-checker` is a built-in for an `after` check (no slot
 uses it by default); implementation tasks deliberately run as _no_ agent — the
 default harness plus the deny rules is the point. They live in `agents/*.md` (root, in the
-native Claude Code agent format) and `pin()` copies them into the job's plugin, where
-`parse_agent()` holds their frontmatter to `AGENT_KEYS`. Not `.claude/agents/*.md`:
+native Claude Code agent format) and `Steering.Pin()` copies them into the job's plugin, where
+`Steering.ParseAgent()` holds their frontmatter to `agent_keys`. Not `.claude/agents/*.md`:
 `claude` runs with cwd set to the _target_ repo's worktree, so definitions in this repo
 would never be discovered and writing them into the target would pollute it. Root, not
 `.claude/`, so Claude Code does not load them as subagents for anyone working _on_ Rookery.
 Both roles declare `model: opus` in their frontmatter; agentless task invocations pass
-`--model sonnet` in `claude()` — a bad plan costs fifteen tasks of wrong code, grinding
+`--model sonnet` in `Claude.Run()` — a bad plan costs fifteen tasks of wrong code, grinding
 through those tasks does not need the same model.
 
-**Workflow slots.** `claude(slot=)` is `plan`, `task` or `review`; each slot has an `agent`,
+**Workflow slots.** `Claude.Run()`'s `slot` is `plan`, `task`, `review` or `pr-review`; each slot has an `agent`,
 `skills` and `instructions`, from the target repo's `.rookery/workflow.json` on base with
-`WORKFLOW` filling what it leaves out (the default enables no skills). Enabled skills are
-named in the prompt (`USE_SKILL`) — a skill that is merely installed almost never fires.
+`workflow` in `prompts/defaults.json` filling what it leaves out (the default enables no skills). Enabled skills are
+named in the prompt (`use-skill.md`) — a skill that is merely installed almost never fires.
 The repo's and owner's other skills (not the catalog's) are listed as an offer
-(`OFFER_SKILLS`), so a repo with skills but no `workflow.json` still gets them used.
+(`offer-skills.md`), so a repo with skills but no `workflow.json` still gets them used.
 `instructions` go into `--append-system-prompt` after `CLAUDE.md`, under the same 64 KB cap.
 The catalog in `skills/` (see `skills/README.md`) is copied into the plugin only when a slot
 names it; `.rookery/skills` beats `.claude/skills` beats the catalog, and the `base` step
@@ -154,182 +166,183 @@ logs the winner in `sources`. `.rookery/agents/*.md` (top level only) join the b
 `agents/` in the plugin, and one with a built-in's name replaces that role; the `base` step
 logs the repo's agents in `agents`.
 
-**Owner defaults.** `<owner>/.rookery` (`ORG`), when it is in `REPOS` (the App is installed
+**Owner defaults.** `<owner>/.rookery` (`Texts.Org`), when it is in `Config.Repos` (the App is installed
 on it, and `REPOS_ONLY` lets it in), is a layer between the repo and the built-in:
-`org_of()` fetches its base, and `steer()` reads `workflow.json`, `agents/` and `skills/` from
-its root at that sha. Its `workflow.json` is `workflow()`'s `under`, so a repo's file falls
+`Steering.OrgOf()` fetches its base, and `Steering.Steer()` reads `workflow.json`, `agents/` and `skills/` from
+its root at that sha. Its `workflow.json` is `Steering.Workflow()`'s `under`, so a repo's file falls
 back to it key by key, and a repo's own `after` replaces the owner's list whole. Agents:
 built-in < owner < `.rookery/agents`; skills: `.rookery/skills` > `.claude/skills` > owner >
 catalog. Listed but not yet cloned fails the job ("still cloning"), never runs without it.
 The `base` step logs `org` as `<owner>/.rookery@<sha>`. No owner-level `CLAUDE.md`.
 
-**Config edits from the portal.** `POST /api/repos/<owner>/<repo>/config` (`can_write()`)
-→ `propose()`: `CONFIG_FILE` paths (`workflow.json`, `agents/<name>.md`) under
-`config_dir()` — `.rookery/`, or the root of `<owner>/.rookery` — are committed off a freshly
+**Config edits from the portal.** `POST /api/repos/<owner>/<repo>/config` (`GitHub.CanWrite()`)
+→ `Steering.Propose()`: `Texts.ConfigFile` paths (`workflow.json`, `agents/<name>.md`) under
+`Steering.ConfigDir()` — `.rookery/`, or the root of `<owner>/.rookery` — are committed off a freshly
 fetched base in a throwaway `GIT_INDEX_FILE` (the clone's checkout and worktrees untouched),
-`steer(sha=commit)` validates that commit exactly as a job would, and only then is it pushed
-to `rookery/config-<hex>` by URL and a PR opened. `config_files()` is the editor's starting
-point, returned by the workflow GET even when the config does not validate. The GET also returns `under` (the owner's or built-in layer, minus `with`) so the portal's drag-and-drop builder can write only the keys that differ from it; the builder edits the same `workflow.json` draft as the editor, never anything else. It also returns `with` and `repos` (the builder's Repos shelf: same-owner repos in `REPOS` ∩ `visible(s)`, minus home, `with` and `.rookery`), so a repo the user cannot see never shows.
+`Steering.Steer()` on that sha validates that commit exactly as a job would, and only then is it pushed
+to `rookery/config-<hex>` by URL and a PR opened. `Steering.ConfigFiles()` is the editor's starting
+point, returned by the workflow GET even when the config does not validate. The GET also returns `under` (the owner's or built-in layer, minus `with`) so the portal's drag-and-drop builder can write only the keys that differ from it; the builder edits the same `workflow.json` draft as the editor, never anything else. It also returns `with` and `repos` (the builder's Repos shelf: same-owner repos in `Config.Repos` ∩ `Auth.Visible()`, minus home, `with` and `.rookery`), so a repo the user cannot see never shows.
 
 **Cross-repo (`with`).** `.rookery/workflow.json`'s `with` (repo's own file only, never the
-owner layer; ≤ `MAX_WITH = 3`, same owner, in `REPOS`, cloned — `steer()` checks) lists
+owner layer; ≤ `Steering.MaxWith` = 3, same owner, in `Config.Repos`, cloned — `Steering.Steer()` checks) lists
 companions. The issue's repo is the home: its labels, comments, caps, provider, session and
-memory run everything. `pin()` reads each companion's base (`a["with"]`: repo, base, sha,
-`CLAUDE.md`); `mates(c)` turns it into companion `Ctx`s with the home's `n`. Each gets a
-worktree `wt_root(companion)/<home-name>-issue-<n>` on `feature/<home-name>-issue-<n>`
-(`tag()`, never `issue-<n>`: that is the companion's own issue), made by `plan()` and
-`implement()` (`worktree(m, c)`), brought to its PR head by `at_head(m, c)` in `follow_up()`.
-`claude()` adds each as `--add-dir`, its `CLAUDE.md` after the home's, and `WITH_REPOS`
-(+ `WITH_PLAN`) to the prompt — never for `pr-review`. Companion skills/agents only add:
+memory run everything. `Steering.Pin()` reads each companion's base (`Steered.With`: repo, base, sha,
+`CLAUDE.md`); `Worktrees.Mates()` turns it into companion `Ctx`s with the home's `n`. Each gets a
+worktree `$WORKSPACE/<companion>/<home-name>-issue-<n>` on `feature/<home-name>-issue-<n>`
+(`Worktrees.Tag()`, never `issue-<n>`: that is the companion's own issue), made by `Plan.Run()` and
+`Implement.Run()` (`Worktrees.Worktree(m, c)`), brought to its PR head by `FollowUp.AtHead(m, c)` in `FollowUp.Run()`.
+`Claude.Run()` adds each as `--add-dir`, its `CLAUDE.md` after the home's, and `with-repos.md`
+(+ `with-plan.md`) to the prompt — never for `pr-review`. Companion skills/agents only add:
 a name the home's assembly has stays the home's (`skipped`, logged), first in `with` wins.
-`commit_all()` commits each changed companion as `<home>#<n> …` (never `#<n>`), the home as
-before; `revert_all()` reverts every worktree after a check, the review and an answer
-(paths `<repo>:<path>`); `plan()` reverts companions whole. `publish()` pushes companions
+`Implement.CommitAll()` commits each changed companion as `<home>#<n> …` (never `#<n>`), the home as
+before; `Plan.RevertAll()` reverts every worktree after a check, the review and an answer
+(paths `<repo>:<path>`); `Plan.Run()` reverts companions whole. `Implement.Publish()` pushes companions
 with commits first, opens their draft PRs (`Part of <home>#<n>`, never `Closes`), lists them
 under `## Companion PRs` in the home's, then edits new ones to name the home PR. Base merge
-in a follow-up is home only. `drop_worktree()` finds companions on disk in every same-owner
-repo, each behind `unpushed()`. An issue or reply naming `<owner>/<name>` that `with` lacks
-(`named()`, a regex on `unquoted()`): `notice()` posts `NOT_LISTED` once per repo (hidden
-`<!-- rookery:with … -->` marker) before the plan call, and the prompt gets `NOT_MOUNTED`.
-`step()`'s params are positional-only: companion steps carry `repo=`.
+in a follow-up is home only. `Repos.DropWorktree()` finds companions on disk in every same-owner
+repo, each behind `Repos.Unpushed()`. An issue or reply naming `<owner>/<name>` that `with` lacks
+(`Texts.Named()`, a regex on `Texts.Unquoted()`): `Plan.Notice()` posts `Plan.NotListed` once per repo (hidden
+`<!-- rookery:with … -->` marker) before the plan call, and the prompt gets `not-mounted.md`.
+A companion's steps carry a `repo` key.
 
-**`after` steps.** `workflow.json`'s `after` is up to `MAX_STEPS = 5` steps, each an `agent`,
-a `mode` (`check` or `write`, `MODES`), `skills` and `instructions`; `claude(slot=)` takes the
-step dict itself. `after_steps()` runs them in order between the task loop and the review
-(`CHECK` / `WRITE` prompts, `key=f"step-{agent}"`). A check's edits are reverted
-(`keep_plans_only(keep=())`) and flag the run; a write step is committed as `#<n> step
+**`after` steps.** `workflow.json`'s `after` is up to `max_steps` = 5 steps, each an `agent`,
+a `mode` (`check` or `write`, `modes`), `skills` and `instructions`; `Claude.Run()` takes the
+`step` itself. `Implement.AfterSteps()` runs them in order between the task loop and the review
+(`check.md` / `write.md`, key `step-<agent>`). A check's edits are reverted
+(`Plan.RevertAll()`) and flag the run; a write step is committed as `#<n> step
 <agent>` (`--allow-empty`) and skipped on re-approve once that subject is on the branch. A
-reply outside the mode's `MODES` pair, or a write step's `failed`, raises. Each step's reply
+reply outside the mode's `modes` pair, or a write step's `failed`, raises. Each step's reply
 goes into the PR body as `## 🤖 <Agent> agent · <mode>` (the review as `## 🤖 Reviewer agent`); any check's `changes-needed` or reverted edit sets
 `rookery:changes-wanted` like the reviewer's. The reviewer's own leftovers are reverted too, so no
-later write step or task commits them. A branch touching `STEERING` gets `CONFIG_WARNING` at
+later write step or task commits them. A branch touching `Steering.Steers` gets `Steering.ConfigWarning` at
 the top of the PR body. Approving again after a run that opened the PR (a check flagged it)
 posts that run's sections as a comment on the open PR, since `gh pr create` refuses a second.
 
-`implement()` is the heart: loop the first unticked task in `tasks.md` → **a fresh Claude
-session per task** (`key=f"task-{i}"`) → require `STATUS: task-done` → tick the checkbox →
+`Implement.Run()` is the heart: loop the first unticked task in `tasks.md` → **a fresh Claude
+session per task** (key `task-<i>`) → require `STATUS: task-done` → tick the checkbox →
 `git commit` (`--allow-empty`, a verify task may change nothing) → next. `task-unverified`
 (done, but a check it asks for cannot run on the box — e.g. a Windows-only test host) ticks
 and commits the same, and its reply leads the PR body as `## ⚠️ Not verified here`; it is not
-an error. PLAN tells the planner to ask only for checks the box can run. Fresh sessions keep context and cost flat regardless of issue size;
+an error. `plan.md` tells the planner to ask only for checks the box can run. Fresh sessions keep context and cost flat regardless of issue size;
 `decisions.md` is the only memory that crosses between tasks. A failure raises with everything
 before it already committed, so commenting `approve` again resumes at that same task.
 
 **PR review on request.** A second, smaller flow: a `pr-review` job, one advisory review
-of any open same-repo PR. Triggers (`enqueue()`, each gated by `may()` = not `ME` and
-`can_write()`): a PR comment matching `MENTION` (`@AGENT_USER`, default `rookery-agent`, a
-plain machine account with no token on the box; `mention()` ignores quoted lines and code,
-the rest of the comment is the note), the `REVIEW_LABEL` label, or a review request for
-`AGENT_USER`; with `review_prs` on, also `opened` (`auto`, no `may()`: a writer turned it on),
-never on `ME`'s PRs or a fork's. Any other PR comment is ignored, never a `continue` job. `TRIGGER` on a PR or `REVIEW_LABEL`
-on an issue is a `wrong-label` job: a `WRONG_LABEL` comment and the label removed (`unlabel()`, REST: Ubuntu's gh 2.45 `gh pr edit` fails on classic Projects),
-no run log, no `claude` call, no `may()`. `review_pr()` 👀s the
+of any open same-repo PR. Triggers (`Webhook.Enqueue()`, each gated by `Webhook.May()` = not `Config.Me` and
+`GitHub.CanWrite()`): a PR comment matching `Texts.Mention()` (`@AGENT_USER`, default `rookery-agent`, a
+plain machine account with no token on the box; `Texts.Mention()` ignores quoted lines and code,
+the rest of the comment is the note), the `GitHub.ReviewLabel` label, or a review request for
+`AGENT_USER`; with `review_prs` on, also `opened` (`auto`, no `Webhook.May()`: a writer turned it on),
+never on `Config.Me`'s PRs or a fork's. Any other PR comment is ignored, never a `continue` job (but see
+"Follow-up on the PR"). `GitHub.Trigger` on a PR or `GitHub.ReviewLabel`
+on an issue is a `wrong-label` job: a `PrReview.WrongLabels` comment and the label removed (`GitHub.Unlabel()`, REST: Ubuntu's gh 2.45 `gh pr edit` fails on classic Projects),
+no run log, no `claude` call, no `Webhook.May()`. `PrReview.Run()` 👀s the
 comment, refuses forks and closed PRs, fetches `refs/pull/<n>/head` into a
-detached `pr-<n>` worktree (`pr_worktree()`, always removed after), runs the `pr-review` slot
-(`rk:pr-reviewer` by default, `claude(wt=)`), and posts `gh pr review --comment`. Its verdict is
-`PR_VERDICTS` (`safe-to-merge` / `minor-changes` / `changes-needed`, the `STATUS` marker) and its
-findings are JSON in `<review>` tags; `render_review()` writes the posted markdown (header, the
-finding count before the summary, table, collapsed details) and cuts to `REVIEW_CAPS`, and a reply
+detached `pr-<n>` worktree (`PrReview.Worktree()`, always removed after), runs the `pr-review` slot
+(`rk:pr-reviewer` by default, `Claude.Run()`'s `wt`), and posts `gh pr review --comment`. Its verdict is
+`pr_verdicts` (`safe-to-merge` / `minor-changes` / `changes-needed`, the `STATUS` marker) and its
+findings are JSON in `<review>` tags; `Review.Render()` writes the posted markdown (header, the
+finding count before the summary, table, collapsed details) and cuts to `review_caps`, and a reply
 off that shape, or `safe-to-merge` with a `high` finding, fails the job. Given the worktree, it
-marks ❔ a finding whose `where` names a file or line not in it (`located()`) — flagged, never
+marks ❔ a finding whose `where` names a file or line not in it (`Review.Located()`) — flagged, never
 dropped, so it renders before the PR worktree is removed. One bug in several places is one
 finding. The implement-flow `reviewer` uses the same JSON and renderer
-(`REVIEW_VERDICTS`: `review-ok` / `changes-needed`, a `###` header under `## 🤖 Reviewer agent`);
-the `after` checks too (`CHECK_VERDICTS`: `check-ok` / `changes-needed`, under the step's
+(`review_verdicts`: `review-ok` / `changes-needed`, a `###` header under `## 🤖 Reviewer agent`);
+the `after` checks too (`check_verdicts`: `check-ok` / `changes-needed`, under the step's
 header). A bad reply fails the job before the push, like a missing marker.
-A note made only of `ASKING` words ("review again", "PTAL") is no note.
-`PR_REVIEW` carries the worktree's absolute path and `pr_diff()`: the stat, then the diff
-without lockfiles, cut at a file boundary before `DIFF_CAP` with the rest named for `Read`.
+A note made only of `Texts.Asking` words ("review again", "PTAL") is no note.
+`pr-review.md` carries the worktree's absolute path and `PrReview.Diff()`: the stat, then the diff
+without lockfiles, cut at a file boundary before `diff_cap` with the rest named for `Read`.
 The orchestrator runs it, so the operator's RTK hook (which drops hunk lines) never touches
 it. The `posted` step records the PR's head; a trigger without a note at a head that an `ok`
-job already posted at (`reviewed_at()`) makes no `claude` call, only an "Already reviewed"
-comment. `pr_cleanup()` removes the label / review request either way. Assigning `AGENT_USER` to an
+job already posted at (`PrReview.ReviewedAt()`) makes no `claude` call, only an "Already reviewed"
+comment. `PrReview.Cleanup()` removes the label / review request either way. Assigning `AGENT_USER` to an
 issue is the same as `rookery:trigger`.
 
-**Run log.** `handle()` opens a `jobs` row per plan/reply/implement/pr-review/memory (`begin()`), and the
+**Run log.** `Flows.Handle()` opens a `jobs` row per plan/reply/implement/pr-review/memory (`Db.Begin()`), and the
 pipeline appends `steps` (phase, task i of N, each claude call with key/status/cost/sid, tick,
-commit, push, PR, error) via `step()`, which is a no-op outside a job. An `error` step carries `type` and `trace` (the portal shows `trace` to `can_write()` only), plus `frame` when `is_bug()`: not `RuntimeError`/`ValueError` (bar `JSONDecodeError`), not cancelled. Those are `/admin.html`'s Failures, and `report()` files each once on `BUG_REPO` (fingerprint = type + innermost `agent.py`/`web.py` `file:function`, no line; a `bug:<fp>` settings row maps it to its issue, a closed one means a fresh issue; `BUG_CAP` new a day, an "Again" comment at most hourly; only type, our frames, kind, act, build, job id — never the message; never raises). `finish()` sets
+commit, push, PR, error) via `Db.Step()`, which is a no-op outside a job. An `error` step carries `type` and `trace` (the portal shows `trace` to `GitHub.CanWrite()` only), plus `frame` when `Bugs.IsBug()`: anything but a `RookeryException`. Those are `/admin.html`'s Failures, and `Bugs.Report()` files each once on `BUG_REPO` (fingerprint = type + our innermost frame's `File.cs:Method`, no line; a `bug:<fp>` settings row maps it to its issue, a closed one means a fresh issue; `Bugs.Cap` new a day, an "Again" comment at most hourly; only type, our frames, kind, act, build, job id — never the message; never raises). `Db.Finish()` sets
 ok/failed/cancelled; a restart marks leftovers `interrupted`, and an interrupted implement or
-follow-up gets `INTERRUPTED` and `rookery:error`, since its stale phase label would take no `approve`. `active[repo]` is the job a
+follow-up gets `Startup.Interrupted` and `rookery:error`, since its stale phase label would take no `approve`. `Shell.Active[repo]` is the job a
 worker is running — one per repo.
 
-**Cancel.** `sh(track=repo)` registers the process in `active[repo]` under `alock`;
-`cancel()` sets the flag and kills the tree (`killpg` / `taskkill /T`) under the same lock,
-so a cancel can't land between the check and the start. `check_caps()` refuses further
+**Cancel.** `Shell.Sh()` with `track: repo` registers the process in `Shell.Active[repo]` under a lock;
+`Shell.Cancel()` sets the flag and kills the tree (`pkill -s` on its session; on Windows `Process.Kill()`) under the same lock,
+so a cancel can't land between the check and the start. `Db.CheckCaps()` refuses further
 calls, and the job fails through the normal path with a "Cancelled … by @login" comment.
 
 **Portal auth.** GitHub OAuth through the App (`CLIENT_ID`/`CLIENT_SECRET`, callback
 `PUBLIC_URL/auth/callback`, a `state` cookie). The user's token lists their installations'
 repos once at login and is dropped; the session row (keyed by sha256 of the cookie, 8h)
-keeps that list. Visible = that list ∩ `REPOS`. Signing in again replaces the session with a
+keeps that list. Visible = that list ∩ `Config.Repos`. Signing in again replaces the session with a
 fresh list; the App's Setup URL is `/auth/login`, so an install does that by itself. POSTs
 need the session's `X-CSRF-Token`.
-Cancel needs `can_write()`, the same check as `approve`. `REPOS_ONLY` limits an instance.
-The Workflow view (`GET /api/repos/<owner>/<repo>/workflow`) runs `steer()` — `pin()`'s
+Cancel needs `GitHub.CanWrite()`, the same check as `approve`. `REPOS_ONLY` limits an instance.
+The Workflow view (`GET /api/repos/<owner>/<repo>/workflow`) runs `Steering.Steer()` — `Steering.Pin()`'s
 fetch, checks and plugin assembly minus the job — into a temp dir, so the page and the next
-run cannot disagree; an unseen repo is a 404. `fetch()` holds a per-repo lock, since that
+run cannot disagree; an unseen repo is a 404. `Steering.Fetch()` holds a per-repo lock, since that
 GET fetches from an HTTP thread while the repo's worker may be fetching. `GET /api/skills`
 reads `skills/` plus the slot/source table in `skills/README.md`.
-Stats (`GET /api/repos/<o>/<r>/stats?days=30|90|365`, `visible()` only, read-only) is the
-repo's first tab: `agent.stats()` fetches, then `history()` (`git log --no-merges --numstat`
-on the clone, author names never emails), `github()` (repo facts, languages, and the bot share
+Stats (`GET /api/repos/<o>/<r>/stats?days=30|90|365`, `Auth.Visible()` only, read-only) is the
+repo's first tab: `Stats.Repo()` fetches, then `Stats.History()` (`git log --no-merges --numstat`
+on the clone, author names never emails), `Stats.GitHubs()` (repo facts, languages, and the bot share
 from two `gh pr list --state merged` calls — PRs, since a squash changes Rookery's shas; a
-failing part is `null`, never an error) cached 5 min per `(repo, days)` in `_stats` (a hit skips the fetch too),
-and `runlog()` (the `jobs`/`steps` rows in the window) read fresh. Nothing is stored. The
+failing part is `null`, never an error) cached 5 min per `(repo, days)` in `Stats.Cache` (a hit skips the fetch too),
+and `Stats.RunLog()` (the `jobs`/`steps` rows in the window) read fresh. Nothing is stored. The
 portal lands on the last-picked repo (`localStorage`), else the first; no repos at all shows
 the install card instead of the runs list.
-`GET /api/pulse` is the one `/api/` route with no session: `agent.pulse()`, instance-wide totals
+`GET /api/pulse` is the one `/api/` route with no session: `Stats.Pulse()`, instance-wide totals
 for the landing page's band (repos, agents, skills, providers, issues, PRs, reviews, tasks, and
-merged PRs from one GitHub search per owner, cached `PULSE_TTL`): counts only, never a repo,
+merged PRs from one GitHub search per owner, cached `Stats.PulseTtl`): counts only, never a repo,
 owner, title, login or cost. No numbers, no band: the page never shows zeros it made up.
-`callback()` upserts the `users` row (first, last, sign-ins); `serve()` seeds it once from
+`Auth.Callback()` upserts the `users` row (first, last, sign-ins); `Startup.Recover()` seeds it once from
 `sessions`. `/admin.html` (unlinked) is for `ADMINS` (`.env`, GitHub logins): `GET /api/admin`
 lists providers, overrides, owners and users, `POST /api/admin/provider` sets the default or
 one owner's override. For anyone else, signed in or not, every `/api/admin*` is a 404.
 
-**Providers.** `provider_for(repo)` → `(name, key id, key)` picks the backend behind every
-`claude` call from `PROVIDERS` (`providers` in `prompts/defaults.json`, shared with the CLI's `rookery config`): the owner's own selected key (`key:<owner>` in `settings` → a
-`keys` row), else `fallback()`: the owner's `provider:<owner>` row, else — only for an owner in
+**Providers.** `Providers.For(repo)` → `(name, key id, key)` picks the backend behind every
+`claude` call from `Config.Defaults.Providers` (`providers` in `prompts/defaults.json`, shared with the CLI's `rookery config`): the owner's own selected key (`key:<owner>` in `settings` → a
+`keys` row), else `Providers.Fallback()`: the owner's `provider:<owner>` row, else — only for an owner in
 `OWN` — the stored `provider` default, else `PROVIDER` (`.env`, default `claude`, the CLI's own
-`/login`); else it raises `NoKey`. Per owner, never per actor. `claude()` reads it **once** and
-passes it to `provider_env(name, key)`, `cost_of(out, name)` and its step, so a switch mid-call
+`/login`); else it throws `NoKeyException`. Per owner, never per actor. `Claude.Run()` reads it **once** and
+passes it to `Providers.Env(name, key)`, `Providers.CostOf(output, name)` and its step, so a switch mid-call
 cannot price the call with the wrong table. The
-admin page stores only a `ready()` provider (key in `KEYS`); a stored one whose key left
+admin page stores only a `Providers.Ready()` provider (key in `Config.Keys`); a stored one whose key left
 `.env` is logged at startup and fails that owner's calls, never falls back; the harness stays the `claude` CLI, so every
-invariant holds. Another backend is an Anthropic-compatible endpoint: `provider_env()` gives
+invariant holds. Another backend is an Anthropic-compatible endpoint: `Providers.Env()` gives
 `ANTHROPIC_BASE_URL`, its key as `ANTHROPIC_API_KEY` and the `opus`/`sonnet`/`haiku` aliases'
-models, passed as `env=` (none at all for `claude`, so its env is unchanged), through `sudo`
+models, passed as the call's `env` (none at all for `claude`, so its env is unchanged), through `sudo`
 by the `env_keep` line (DEPLOY.md §5b). An unknown `PROVIDER` or a missing key fails startup.
-The CLI prices every model as Claude, so `cost_of()` prices `modelUsage` from the provider's
+The CLI prices every model as Claude, so `Providers.CostOf()` prices `modelUsage` from the provider's
 `price` table, and a model not in it fails the call. The `base` and `claude` steps log
 `provider`, and `key_id=<id>` on an owner's own key (never the key). `anthropic` is Claude by API key (`CLAUDE_API_KEY`, never `ANTHROPIC_API_KEY`,
 which is popped so it cannot beat the `/login`): no `models`, no `price`, so `total_cost_usd`.
-The subscription runs only the owners in `OWN` (`.env`, unset = `ADMINS`): `fallback()` never
+The subscription runs only the owners in `OWN` (`.env`, unset = `ADMINS`): `Providers.Fallback()` never
 gives `claude` to any other owner, `/api/admin/provider` refuses that override (422), and startup
 logs an old one.
 
 **Owners' own keys.** A personal account adds keys for `anthropic`, `deepseek` or `glm` on the
-portal's Keys page (`#keys`; `/api/keys*` in `web.py`, `can_manage()` = the signed-in login *is*
-the owner, of a repo in `REPOS`; orgs run on the operator's choice). The `keys` table holds each
-key `seal()`ed — `openssl enc -aes-256-cbc -pbkdf2 -a -A` with `KEY_SECRET` in `env=`, the key on
-stdin, then HMAC-SHA256 over the ciphertext (encrypt-then-MAC) — plus `last4`; `unseal()` checks
+portal's Keys page (`#keys`; `/api/keys*` in `Api.cs`, `Api.CanManage()` = the signed-in login *is*
+the owner, of a repo in `Config.Repos`; orgs run on the operator's choice). The `keys` table holds each
+key `Providers.Seal()`ed — `openssl enc -aes-256-cbc -pbkdf2 -a -A` with `KEY_SECRET` in that call's `env`, the key on
+stdin, then HMAC-SHA256 over the ciphertext (encrypt-then-MAC) — plus `last4`; `Providers.Unseal()` checks
 the MAC before it decrypts. The first key added is selected. No `KEY_SECRET`: adding is a 503 and
-a selected key fails its owner's jobs. `pin()`'s first line is `provider_for()`, so a `NoKey`
+a selected key fails its owner's jobs. `Steering.Pin()`'s first line is `Providers.For()`, so a `NoKeyException`
 fails start, reply, implement and pr-review jobs before any fetch, label or `claude` call;
-`handle()` posts `NO_KEY` (issue, with `rookery:error`) or `NO_KEY_PR` (`gh pr comment`), the
+`Flows.Handle()` posts `Flows.NoKeyIssue` (issue, with `rookery:error`) or `Flows.NoKeyPr` (`gh pr comment`), the
 portal link not in a code block. Caps apply on an owner's key too. Known limits: an owner's key is in the agent's process env
 while it runs, and own keys are for personal accounts only (orgs run on the operator's choice).
 
-**GitHub auth is a GitHub App, not a login.** `jwt()` signs an RS256 JWT with `openssl`
-(`APP_ID`, `APP_KEY` from `.env`); `token(repo)` exchanges it for an installation token,
+**GitHub auth is a GitHub App, not a login.** `GitHub.Jwt()` signs an RS256 JWT with `openssl`
+(`APP_ID`, `APP_KEY` from `.env`); `GitHub.Token(repo)` exchanges it for an installation token,
 cached and re-minted with under 10 minutes left, since an implementation outlives the 1h
-token. `auth(repo)` turns it into an `env=` for one `gh`/`git` call — `GH_TOKEN` plus a
+token. `GitHub.Auth(repo)` turns it into an `env` for one `gh`/`git` call — `GH_TOKEN` plus a
 `GIT_CONFIG_*` https auth header. There is no `gh auth login` on the box.
 
 ## Invariants — do not soften these
 
-- **The orchestrator ticks checkboxes and commits; the agent never does.** `tick()` rewrites one
-  byte by offset so task text is never disturbed. The TASK prompt tells the agent not to commit;
+- **The orchestrator ticks checkboxes and commits; the agent never does.** `Texts.Tick()` rewrites one
+  byte by offset so task text is never disturbed. `task.md` tells the agent not to commit;
   `--disallowed-tools Bash(git push:*) Bash(gh:*)` enforces it (deny rules beat
   `bypassPermissions`). The agent never publishes. Deny rules match the command *after*
   `PreToolUse` hooks rewrite it, so the server's RTK hook needs the `rtk git push` / `rtk gh`
@@ -339,43 +352,42 @@ token. `auth(repo)` turns it into an `env=` for one `gh`/`git` call — `GH_TOKE
   the target repo's `.mcp.json` spawns its servers on the box, and the claude.ai
   connectors of the account the CLI is logged in with reach every tenant's agent (verified by a spike).
 - **What steers the agent is read from base, once per job, never the worktree.** Every
-  plan/reply/implement job runs `pin()` first: `git fetch origin <base>`, then root
-  `CLAUDE.md`, else root `AGENTS.md` (`guide()`, `fixtures/guide.json`; the `base` step logs which
+  plan/reply/implement job runs `Steering.Pin()` first: `git fetch origin <base>`, then root
+  `CLAUDE.md`, else root `AGENTS.md` (`Steering.Guide()`, `fixtures/guide.json`; the `base` step logs which
   as `guide`) (→ `--append-system-prompt`, over 64 KB fails the job), `.rookery/workflow.json`,
   `.rookery/skills`, `.claude/skills` and `.rookery/agents` (→ a per-job `--plugin-dir` with only `skills/` and
-  `agents/`, all `rk:<name>`, removed by `finish()`, cleared at startup) at that sha, logged as
+  `agents/`, all `rk:<name>`, removed by `Db.Finish()`, cleared at startup) at that sha, logged as
   the `base` step. `--setting-sources user` keeps the CLI from loading them, or the repo's
   hooks, from the worktree the agent edits. A skill's frontmatter may only carry `name`,
   `description`, `allowed-tools`, `argument-hint`, `disable-model-invocation`; an agent's `name`, `description`, `tools`, `model`,
-  `skills`: `hooks:` would run shell on the box. An invalid workflow, a name off `NAME`, or a
+  `skills`: `hooks:` would run shell on the box. An invalid workflow, a name off `Steering.NamePattern`, or a
   slot naming a skill or agent that is not in the plugin fails the job at start — never a
   silent fallback, since `--agent` ignores an unknown name without an error.
-- **Never a `PHASES` label on a PR, and never `gh issue …` for one.** `handle()`'s
-  `pr-review` failure path is `gh pr comment`, not `comment()`/`set_phase()`: `gh issue`
+- **Never a `GitHub.Phases` label on a PR, and never `gh issue …` for one.** `Flows.Handle()`'s
+  `pr-review` failure path is `gh pr comment`, not `GitHub.Comment()`/`GitHub.SetPhase()`: `gh issue`
   cannot resolve a PR number, and a phase label on a PR would let a later `approve` comment
-  run `implement()` on it. A PR review reads its steering from base like every job, never
+  run `Implement.Run()` on it. A PR review reads its steering from base like every job, never
   from the PR head.
-- **Approval is `APPROVE`, a regex — never an LLM judgement**, matched on `unquoted()` (the
-  comment minus quoted lines and fenced code, as `mention()` reads it), and only from a commenter with
-  write, maintain or admin on _that_ repo (`can_write()`, the collaborator-permission API with
-  the repo's installation token; a failed lookup denies). Replies need the same. `ME` (the App's
+- **Approval is `Texts.Approves()`, a regex — never an LLM judgement**, matched on `Texts.Unquoted()` (the
+  comment minus quoted lines and fenced code, as `Texts.Mention()` reads it), and only from a commenter with
+  write, maintain or admin on _that_ repo (`GitHub.CanWrite()`, the collaborator-permission API with
+  the repo's installation token; a failed lookup denies). Replies need the same. `Config.Me` (the App's
   bot login) is filtered out so the bot can't approve itself. With `with`, approve and a
-  follow-up also need `can_write()` on every companion (`refused()`, after `pin()`: a comment,
-  phase unchanged); replies need the home only. Never a `PHASES` label or a comment on a
+  follow-up also need `GitHub.CanWrite()` on every companion (`Flows.Refused()`, after `Steering.Pin()`: a comment,
+  phase unchanged); replies need the home only. Never a `GitHub.Phases` label or a comment on a
   companion's issue or PR beyond its own PR body/comments.
-- **Caps are checked before every `claude` call** (`check_caps()`): `RUN_CAP` calls and
+- **Caps are checked before every `claude` call** (`Db.CheckCaps()`): `RUN_CAP` calls and
   `USD_CAP` dollars per repo per UTC day (defaults 30 and $20), plus the operator's `PAUSED`
-  file next to `agent.py`. Every call — failed ones too — is recorded with its
-  `total_cost_usd` in `$WORKSPACE/rookery.db`, one sqlite3 connection per call, so a restart
+  file in `ROOKERY_HOME`. Every call — failed ones too — is recorded with its
+  `total_cost_usd` in `$WORKSPACE/rookery.db`, one SQLite connection per call, so a restart
   keeps the day's count. A cap raises like any other error (comment + `rookery:error`); mid
   implementation that means the current task is committed and the next one never starts.
-  Caps are per tenant; `MAX_TASKS` and `MAX_STEPS` are per issue — keep them independent.
-- **The GitHub token never enters `os.environ`**, only a per-call `env=`: the `claude`
-  subprocess inherits `os.environ`, and the deny rules stop `gh`, not `curl` with a token.
-  `GH_TOKEN`/`GITHUB_TOKEN` are popped at import for the same reason, and `CLIENT_SECRET`
-  in `web.py`. Every provider's key (`CLAUDE_API_KEY`, `DEEPSEEK_API_KEY`, `ZAI_API_KEY`) is popped too, used or
-  not, and kept only in `KEYS`; the selected one reaches `claude` only through `provider_env()`'s `env=`. An owner's own key
-  reaches it the same way and no other; `KEY_SECRET` is popped too. A user's OAuth token lives only inside `callback()`: never stored, never in
+  Caps are per tenant; `max_tasks` and `max_steps` are per issue — keep them independent.
+- **The GitHub token never enters our own environment**, only a per-call `env`: the `claude`
+  process inherits it, and the deny rules stop `gh`, not `curl` with a token.
+  `GH_TOKEN`/`GITHUB_TOKEN` are popped when `Config` loads for the same reason, and `CLIENT_SECRET`. Every provider's key (`CLAUDE_API_KEY`, `DEEPSEEK_API_KEY`, `ZAI_API_KEY`) is popped too, used or
+  not, and kept only in `Config.Keys`; the selected one reaches `claude` only through `Providers.Env()`. An owner's own key
+  reaches it the same way and no other; `KEY_SECRET` is popped too. A user's OAuth token lives only inside `Auth.Callback()`: never stored, never in
   the env.
 - **`rookery.db` is readable by the agent** (same user, same workspace), so it holds nothing
   replayable: session rows are keyed by the cookie's sha256, and no token is stored. An
@@ -383,31 +395,31 @@ token. `auth(repo)` turns it into an `env=` for one `gh`/`git` call — `GH_TOKE
   carries it, only its provider, label and last 4 characters.
 - **With `RUN_AS` set (the server), every `claude` call runs as that user via `sudo`**
   (DEPLOY.md §5b): it can't read `app.pem`, `.env`, `rookery.db` or the notes, and `sudo`
-  drops our env. Worktrees are shared through its group (`shared()`, umask 002); **the
+  drops our env. Worktrees are shared through its group (`Worktrees.Shared()`, umask 002: the unit sets it, `Shell.CheckUmask()` refuses to start without); **the
   clone's `.git` never is** — its hooks and config run when the orchestrator commits, so a
-  writable `.git` hands the agent our user back. `sealed()` keeps each worktree's `.git`
+  writable `.git` hands the agent our user back. `Worktrees.Sealed()` keeps each worktree's `.git`
   pointer read-only for the same reason. A new path that runs `claude` goes through
-  `claude()`, and one that reads what it wrote reads as `RUN_AS` (`digest()`).
-- **The orchestrator writes repo notes; the model never does.** `remember()` writes
-  `memory_file()` from a checked reply (`STATUS` marker, `<notes>` tags, `MEMORY_CAP` by a
+  `Claude.Run()`, and one that reads what it wrote reads as `RUN_AS` (`Notes.Digest()`).
+- **The orchestrator writes repo notes; the model never does.** `Notes.Remember()` writes
+  `Config.MemoryFile()` from a checked reply (`STATUS` marker, `<notes>` tags, `memory_cap` by a
   rewrite, then a cut), and the memory call has no tools and an empty cwd. A memory job never
   comments or labels: its failure must not look like a failed run. The notes are advisory to the agent
-  (`MEMORY_NOTE`: code and `CLAUDE.md` win), and any agent on the box can edit any
+  (`memory-note.md`: code and `CLAUDE.md` win), and any agent on the box can edit any
   repo's file (an accepted limit).
-- **The portal never approves.** No approve endpoint, no approve button; `APPROVE` stays a
+- **The portal never approves.** No approve endpoint, no approve button; `Texts.Approves()` stays a
   regex on issue comments. Visibility comes from the user's own installations; anything
-  that steers a repo (cancel, a config PR) needs `can_write()`. Someone else's run or repo
+  that steers a repo (cancel, a config PR) needs `GitHub.CanWrite()`. Someone else's run or repo
   is a 404, not a 403. An `/api/admin*` route is a 404 for anyone not in `ADMINS`.
 - **The portal writes config only by opening a PR**, never to base or to any branch
-  `pin()` reads. `propose()` refuses any path off `CONFIG_FILE`, and a change that fails
-  `steer()` never leaves the box. Merging stays a human's act on GitHub.
+  `Steering.Pin()` reads. `Steering.Propose()` refuses any path off `Texts.ConfigFile`, and a change that fails
+  `Steering.Steer()` never leaves the box. Merging stays a human's act on GitHub.
 - **User-written text is never `innerHTML`** in `ui/portal.html` — issue titles and errors
   go in through `textContent` (`h()`).
 - **The push goes to `https://github.com/<repo>.git`**, not `origin`, so it carries the
   App's token even when the clone's origin is ssh.
-- **Planning writes `plans()` and nothing else** (`agent-plans/<n>/`, or nothing in the worktree when the plan is outside), enforced by `keep_plans_only()`
-  after every `plan()` call, not by the PLAN prompt's wording. It reverts rather than raises,
-  so the awaiting-input reply loop can call `plan()` repeatedly without accumulating stray
+- **Planning writes `Plan.Dir()` and nothing else** (`agent-plans/<n>/`, or nothing in the worktree when the plan is outside), enforced by `Plan.Revert()`
+  after every `Plan.Run()` call, not by `plan.md`'s wording. It reverts rather than raises,
+  so the awaiting-input reply loop can call `Plan.Run()` repeatedly without accumulating stray
   edits. It parses `git status --porcelain -uall` — `-uall` matters, since plain `--porcelain`
   collapses a first-ever `agent-plans/` to one untracked-dir entry that the prefix test would
   then delete.
@@ -418,37 +430,39 @@ token. `auth(repo)` turns it into an `env=` for one `gh`/`git` call — `GH_TOKE
   fix loop is specced in the plan doc — a fix loop needs its own bound, because a reviewer
   that appends tasks breaks "every tick strictly reduces the open count". `after` steps keep
   the same shape: checks are advisory, and neither mode appends tasks.
-- **`STATUS:` is parsed, never inferred.** `MARKER` requires the marker alone on its line
+- **`STATUS:` is parsed, never inferred.** `Texts.Marker` requires the marker alone on its line
   (markdown bold around it is tolerated, nothing else); a missing marker is an error, not a guess. A
-  reply without one is asked once more for the line alone (`NO_MARKER`, same session, under the caps,
+  reply without one is asked once more for the line alone (`Claude.NoMarker`, same session, under the caps,
   logged as `<key>/status`), and that reply is parsed the same way; the first reply stays the reply.
   The marker is stripped from the text before it is
   posted as a comment.
-- **`MAX_TASKS = 15`**, checked every iteration; the loop is bounded by `range(MAX_TASKS + 1)`
-  with a `for/else` that raises on non-convergence. Every tick strictly reduces the open count.
-- **Never push to base**: `assert branch != c.base` before `git push`; branch protection on the
+- **`max_tasks` = 15**, checked every iteration; the loop in `Implement.Run()` is bounded by it
+  and throws on non-convergence. Every tick strictly reduces the open count.
+- **Never push to base**: `Implement.NotBase()` before `git push`; branch protection on the
   target repo is the backstop, not the primary guard.
-- Webhook signature is checked with `hmac.compare_digest` before anything else; `enqueue()`
-  ignores repos absent from `REPOS`. Deliveries are deduped on `X-GitHub-Delivery` (last 1000,
-  in memory — a restart forgetting them is accepted); the phase-label checks in `enqueue()`
+- Webhook signature is checked with `CryptographicOperations.FixedTimeEquals()` before anything else; `Webhook.Enqueue()`
+  ignores repos absent from `Config.Repos`. Deliveries are deduped on `X-GitHub-Delivery` (last 1000,
+  in memory — a restart forgetting them is accepted); the phase-label checks in `Webhook.Enqueue()`
   remain the guard against a redelivery after that.
-- **Retention never deletes unpushed commits.** `drop_worktree()`/`offboard()` check
-  `unpushed()` first and keep everything if it finds any. `worker()` catches everything
-  `handle()` lets out, so one bad job cannot kill the loop.
-- Every exception in `handle()` becomes an issue comment plus `rookery:error` — the loop never
+- **Retention never deletes unpushed commits.** `Repos.DropWorktree()`/`Repos.Offboard()` check
+  `Repos.Unpushed()` first and keep everything if it finds any. `Queues.Work()` catches everything
+  `Flows.Handle()` lets out, so one bad job cannot kill the loop.
+- Every exception in `Flows.Handle()` becomes an issue comment plus `rookery:error` — the loop never
   dies silently.
 
 ## Style
 
-Stdlib only; adding a dependency changes what this project is. Prompts are `.format()`
-templates (`PLAN`, `REPLY`, `TASK`) — they are the interface to Claude, so treat their wording
+.NET's own libraries only, plus `Microsoft.Data.Sqlite`; another package changes what this project
+is. Warnings are errors, public members come before private ones. A deliberate failure throws
+`RookeryException`; anything else counts as our bug (`Bugs.IsBug()`). `Core/Py.cs` keeps the text
+rules (strip, split, format, JSON) that stored rows, prompts and `fixtures/` were written with. Prompts are
+`Py.Format()` templates — they are the interface to Claude, so treat their wording
 as code. Every text a `claude` call is built from lives in `prompts/<name>.md` (LF, byte for
 byte: no trailing newline is added), and the defaults and verdict tables replies are held to in
-`prompts/defaults.json`; `agent.py` reads them at import into the same module-level names, and
-the local CLI (`cli/`) compiles them in. GitHub-side texts (comments, PR bodies) stay in
-`agent.py`. `fixtures/*.json` are golden cases (`MARKER`, tasks, `unquoted()`, `workflow()`,
-frontmatter, `render_review()`) that `test_agent.py` and the CLI's tests both run: change a
-behaviour there, and both sides must follow. `sh()` raises on non-zero; pass `check=False` for the cases (like
+`prompts/defaults.json` (`Config.Prompt()`, `Config.Defaults`); the local CLI (`cli/`) compiles
+them in. GitHub-side texts (comments, PR bodies) stay in the `.cs` file that posts them. `fixtures/*.json` are golden cases (`Texts.Marker`, tasks, `Texts.Unquoted()`, `Steering.Workflow()`,
+frontmatter, `Review.Render()`) that the server's and the CLI's tests both run: change a
+behaviour there, and both sides must follow. `Shell.Sh()` throws on non-zero; pass `check: false` for the cases (like
 `gh label create` on an existing label) where failure is expected.
 
 Phases 1–5 (GitHub App, onboarding

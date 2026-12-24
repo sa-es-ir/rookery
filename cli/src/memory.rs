@@ -1,4 +1,4 @@
-//! Repo memory: agent.py's digest() and remember() on a local repo. One notes file per repo,
+//! Repo memory: the server's Notes.Digest() and Notes.Remember() on a local repo. One notes file per repo,
 //! <git-common-dir>/rookery/memory.md, read at each run's start into every call's system prompt
 //! (`memory-note`), and written by the orchestrator from a checked reply after each plan, reply,
 //! approve, ask or review that ends ok or failed. The model never writes the file, and its call
@@ -58,7 +58,7 @@ fn cut(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// agent.py's digest(): one run's claude calls, read back from their transcripts, small enough for
+/// The server's Notes.Digest(): one run's claude calls, read back from their transcripts, small enough for
 /// haiku. Each tool call (the tool and its path, command or pattern), the first lines of each failed
 /// one, each session's last reply. Never file contents or successful output: they are big, and they
 /// are where injected text would come from.
@@ -142,7 +142,7 @@ pub fn after() {
     }
 }
 
-/// agent.py's remember(): one haiku call with no tools in an empty dir, then the orchestrator
+/// The server's Notes.Remember(): one haiku call with no tools in an empty dir, then the orchestrator
 /// checks the reply and writes the file. -> the new notes' length, or None when unchanged.
 fn remember(r: &Repo, n: u64, source: u64, d: &str) -> Result<Option<usize>, String> {
     let run = (claude::now() * 1000.0) as u64;

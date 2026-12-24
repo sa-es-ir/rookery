@@ -1,5 +1,5 @@
-//! `rookery approve`, `rookery ask` and `rookery show`: agent.py's implement(), after_steps(),
-//! follow_up() and the review from publish(), on a local item. A fresh session per task; the orchestrator ticks tasks.md and
+//! `rookery approve`, `rookery ask` and `rookery show`: the server's Implement.Run(), Implement.AfterSteps(),
+//! FollowUp.Run() and the review from Implement.Publish(), on a local item. A fresh session per task; the orchestrator ticks tasks.md and
 //! commits with the user's own git identity. Nothing is pushed: the branch is the user's.
 use crate::claude::{self, Job};
 use crate::live::{self, Mark, Row};
@@ -13,13 +13,13 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-/// what steers the agent; a branch that changes it says so (agent.py's STEERING)
+/// what steers the agent; a branch that changes it says so (the server's Steering.Steers)
 const STEERING: [&str; 4] = [".rookery", ".claude", crate::steer::GUIDES[0], crate::steer::GUIDES[1]];
 
 /// The server's approve phases: awaiting-approval, changes-wanted (all ticked: the checks and
 /// the review again) and error (resume at the first unticked task). `running`: another rookery
 /// holds the item's lock. An implementing or reviewing item nobody holds was stopped mid-run, as
-/// the server's interrupted job is; it resumes like an error. Any refusal says what to do.
+/// The server's interrupted job is; it resumes like an error. Any refusal says what to do.
 pub fn may_approve(st: &Value, running: bool, again: &str) -> Result<(), String> {
     let n = st["n"].as_u64().unwrap_or(0);
     let approved = st["approved"] == true;
@@ -87,7 +87,7 @@ fn skipped(n: u64, step: &Value, done: &HashSet<String>) -> bool {
     step["mode"] == "write" && done.contains(&format!("#{n} step {}", step["agent"].as_str().unwrap_or("")))
 }
 
-/// agent.py's frozen(): tasks.md as it was before `f`, whatever the agent did to it. Only
+/// The server's Plan.Frozen(): tasks.md as it was before `f`, whatever the agent did to it. Only
 /// tick() changes the task list, and nothing reverts it out here but this.
 fn frozen<T>(p: &Path, f: impl FnOnce() -> T) -> T {
     let was = fs::read(p).ok();
@@ -98,7 +98,7 @@ fn frozen<T>(p: &Path, f: impl FnOnce() -> T) -> T {
     out
 }
 
-/// agent.py's commit_all(), one repo: everything the agent left, --allow-empty (a verify task
+/// The server's Implement.CommitAll(), one repo: everything the agent left, --allow-empty (a verify task
 /// may change nothing), with the user's own git identity -> the short sha.
 fn commit(job: &Job, wt: &Path, subject: &str, detail: Value) -> Result<String, String> {
     git(wt, &["add", "-A"])?;
@@ -153,7 +153,7 @@ fn job_for(r: &Repo, n: u64, mcp: bool, max_usd: f64) -> Job {
     }
 }
 
-/// The task, review and step prompts' words for a local item (agent.py's framing(c) gives the server's).
+/// The task, review and step prompts' words for a local item (Implement.Prompt() gives the server's).
 fn framing(n: u64, d: &Path, base: &str) -> Vec<(&'static str, String)> {
     vec![("n", n.to_string()), ("d", d.display().to_string()), ("base", base.into()), ("source", format!("task #{n}")),
          ("since", base.into()), ("handoff", "a branch to review and merge".into()), ("report", "the run's report".into())]
@@ -169,7 +169,7 @@ fn step_rows(wf: &Value) -> Vec<Row> {
         .chain([Row::new("review", "◇", "review")]).collect()
 }
 
-/// What a change goes through before it is handed over, as agent.py's publish() minus the push:
+/// What a change goes through before it is handed over, as the server's Implement.Publish() minus the push:
 /// the `after` steps, then the review. Approve runs it after the task loop, ask after a follow-up
 /// that changed the branch. -> (phase, who wants changes, the steering paths the branch changes)
 fn publish(r: &Repo, job: &mut Job, st: &mut Value, wt: &Path, wf: &Value, at: &mut String, ran: &mut Vec<String>)
@@ -179,7 +179,7 @@ fn publish(r: &Repo, job: &mut Job, st: &mut Value, wt: &Path, wf: &Value, at: &
     let tasks_md = d.join("tasks.md");
     let args = framing(n, &d, &base);
 
-    // agent.py's after_steps(): checks may not edit and re-run every time; a write step is
+    // The server's Implement.AfterSteps(): checks may not edit and re-run every time; a write step is
     // committed, and skipped once its commit is on the branch. Neither adds tasks.
     *at = "steps".into();
     live::add(step_rows(wf));
@@ -262,7 +262,7 @@ fn publish(r: &Repo, job: &mut Job, st: &mut Value, wt: &Path, wf: &Value, at: &
         live::end("review", Mark::Done, "");
     }
     let steers = git_text(wt, &[&["diff", "--name-only", &format!("{base}...HEAD"), "--"][..], &STEERING].concat())?;
-    // the server's pull request is open from here: a follow-up may ask about it, and one that
+    // The server's pull request is open from here: a follow-up may ask about it, and one that
     // changes the branch goes through the steps and the review again
     st["implemented"] = json!(true);
     st["reviewed"] = json!(git_text(wt, &["rev-parse", "HEAD"])?);
@@ -408,7 +408,7 @@ pub fn approve(n: u64, max_usd: Option<f64>, mcp: bool) -> Result<(), String> {
     }
 }
 
-/// `rookery ask`: agent.py's follow_up() once the item is implemented. One call answers or changes
+/// `rookery ask`: the server's FollowUp.Run() once the item is implemented. One call answers or changes
 /// the branch; the worktree holds it to which: an answer is reverted, a change is committed and goes
 /// through the `after` steps and the review again. No base merge: base is the user's to merge in.
 pub fn ask(n: u64, note: &str, max_usd: Option<f64>, mcp: bool) -> Result<(), String> {

@@ -1,0 +1,263 @@
+######## 1. (labelled): plan-ready at once
+
+==== job 14: plan, ok, title Golden run: a failing task, then a resume
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+phase {
+  "label": "rookery:planning"
+}
+claude {
+  "key": "plan",
+  "status": "plan-ready",
+  "usd": 0.01,
+  "agent": "planmaker",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-1>"
+}
+phase {
+  "label": "rookery:awaiting-approval"
+}
+==== job 15: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-2>"
+}
+
+labels: rookery:awaiting-approval
+
+######## 2. approve: task 1 is committed, task 2 fails: rookery:error, nothing pushed
+
+==== job 16: implement, failed, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+phase {
+  "label": "rookery:implementing"
+}
+task {
+  "i": 1,
+  "of": 2,
+  "text": "Add VERSION.md"
+}
+claude {
+  "key": "task-0",
+  "status": "task-done",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-3>"
+}
+tick {
+  "i": 1,
+  "of": 2
+}
+commit {
+  "i": 1,
+  "sha": "<short>"
+}
+task {
+  "i": 2,
+  "of": 2,
+  "text": "Add CHANGES.md"
+}
+claude {
+  "key": "task-1",
+  "status": "failed",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-4>"
+}
+error {
+  "message": "task 2 (Add CHANGES.md) reported failed:\n\nThe change list is not in the issue."
+}
+phase {
+  "label": "rookery:error"
+}
+==== job 17: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-5>"
+}
+
+labels: rookery:error
+
+######## 3. approve: it resumes at task 2 in the same session; a reply without a marker is asked once more
+
+==== job 18: implement, ok, title none
+base {
+  "branch": "main",
+  "sha": "<sha>",
+  "provider": "claude",
+  "guide": "CLAUDE.md",
+  "skills": [
+    "smoke-check"
+  ],
+  "sources": {
+    "smoke-check": ".claude/skills"
+  },
+  "agents": [
+    "gate",
+    "notary",
+    "sentry"
+  ],
+  "memory": "109, a76262e6c762"
+}
+phase {
+  "label": "rookery:implementing"
+}
+task {
+  "i": 2,
+  "of": 2,
+  "text": "Add CHANGES.md"
+}
+claude {
+  "key": "task-1",
+  "status": "no-marker",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude",
+  "sid": "<session-4>"
+}
+claude {
+  "key": "task-1/status",
+  "status": "task-done",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "sonnet",
+  "provider": "claude"
+}
+tick {
+  "i": 2,
+  "of": 2
+}
+commit {
+  "i": 2,
+  "sha": "<short>"
+}
+step {
+  "agent": "notary",
+  "mode": "write"
+}
+claude {
+  "key": "step-notary",
+  "status": "step-done",
+  "usd": 0.01,
+  "agent": "notary",
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-6>"
+}
+commit {
+  "step": "notary",
+  "sha": "<short>"
+}
+step {
+  "agent": "sentry",
+  "mode": "check"
+}
+claude {
+  "key": "step-sentry",
+  "status": "check-ok",
+  "usd": 0.01,
+  "agent": "sentry",
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-7>"
+}
+reverted {
+  "agent": "sentry",
+  "paths": [
+    "sentry-was-here.txt"
+  ]
+}
+phase {
+  "label": "rookery:reviewing"
+}
+claude {
+  "key": "review",
+  "status": "review-ok",
+  "usd": 0.01,
+  "agent": "reviewer",
+  "skills": [],
+  "model": "opus",
+  "provider": "claude",
+  "sid": "<session-8>"
+}
+push {
+  "branch": "feature/issue-<n>"
+}
+pr {
+  "url": "https://github.com/sa-es-ir/rookery-throwaway-2/pull/<pr>"
+}
+phase {
+  "label": "rookery:changes-wanted"
+}
+==== job 19: memory, ok, title none
+claude {
+  "key": "memory",
+  "status": "memory-unchanged",
+  "usd": 0.01,
+  "agent": null,
+  "skills": [],
+  "model": "haiku",
+  "provider": "claude",
+  "sid": "<session-9>"
+}
+
+labels: rookery:changes-wanted
+

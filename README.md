@@ -14,8 +14,8 @@
 <p align="center">
   <a href="https://rookery.run"><img alt="Hosted: rookery.run" src="https://img.shields.io/badge/hosted-rookery.run-fd8925?style=flat-square"></a>
   <a href="https://github.com/sa-es-ir/rookery/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/sa-es-ir/rookery?style=flat-square&color=fd8925"></a>
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white">
-  <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-stdlib%20only-2ea44f?style=flat-square">
+  <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square&logo=dotnet&logoColor=white">
+  <img alt="Dependencies: one" src="https://img.shields.io/badge/dependencies-1-2ea44f?style=flat-square">
   <img alt="Harness: Claude Code" src="https://img.shields.io/badge/harness-Claude%20Code-6b21ef?style=flat-square">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square"></a>
 </p>
@@ -75,7 +75,7 @@ every gate that matters.
     </td>
     <td valign="top">
       <h4>🪶 Tiny</h4>
-      Two Python files, stdlib only. No database server, no queue, no framework.
+      One .NET service, one NuGet package (SQLite). No database server, no message broker.
     </td>
   </tr>
 </table>
@@ -114,9 +114,9 @@ _why_, not only _what_. Follow the issue's `rookery:*` label to see where it is:
 
 ### 💬 Follow-ups and PR reviews
 
-- **On the issue, once its PR is open:** mention `@rookery-agent` with a note —
+- **On a PR Rookery opened, or on its issue:** mention `@rookery-agent` with a note —
   _"rename the flag"_, _"why this index?"_ — and it updates the PR or answers the question.
-- **On any open PR:** mention `@rookery-agent` (or add the `rookery:pr-review` label, or
+- **On any other open PR:** mention `@rookery-agent` (or add the `rookery:pr-review` label, or
   request a review from it) for one advisory review: a verdict, a findings table and
   details. Steer it with a note — `@rookery-agent check the migration`.
 
@@ -167,15 +167,16 @@ Full guide: [docs/cli.md](docs/cli.md).
 
 ### Self-host
 
-You need Python 3.10+, `git`, `openssl`, the [`gh`](https://cli.github.com) CLI and the
+You need the .NET 11 SDK, `git`, `openssl`, the [`gh`](https://cli.github.com) CLI and the
 [`claude`](https://docs.claude.com/en/docs/claude-code) CLI on your PATH, plus your own
-GitHub App. **No packages to install.**
+GitHub App.
 
 ```bash
 git clone https://github.com/sa-es-ir/rookery && cd rookery
 cp .env.example .env               # WEBHOOK_SECRET, APP_ID, APP_KEY, ...
-python agent.py owner/repo 12      # dry run: plan issue 12, no webhook needed
-python agent.py                    # webhook + portal on http://127.0.0.1:8787
+export ROOKERY_HOME="$PWD"         # where .env, ui/ and prompts/ are; PowerShell: $env:ROOKERY_HOME = "$PWD"
+dotnet run --project server/Rookery -- owner/repo 12   # dry run: plan issue 12, no webhook needed
+dotnet run --project server/Rookery                    # webhook + portal on http://127.0.0.1:8787
 ```
 
 For local development, forward the App's webhook with
@@ -235,7 +236,7 @@ The built-in skill catalog is in [skills/](skills/README.md); the full reference
 
 ## 🖥️ The portal
 
-`python agent.py` also serves a small control plane. Sign in with GitHub and, for each
+The server also has a small control plane. Sign in with GitHub and, for each
 repo you installed the App on, see today's spend against the caps, every run and where it
 stopped (_"Failed at task 9 of 12"_), each step with its cost, cancel a running job, and
 view or propose workflow changes — as a pull request, never a direct write.
@@ -251,7 +252,7 @@ issue, from someone with write access.
 - Planning can write only its plan files; anything else is reverted.
 - Never pushes to the base branch; the GitHub token never enters the agent's environment.
 - Caps (default 30 calls and $20 per repo per UTC day) are checked before every call; a
-  `PAUSED` file next to `agent.py` stops all new calls.
+  `PAUSED` file next to `.env` stops all new calls.
 
 Details: [docs/safety.md](docs/safety.md).
 
@@ -274,22 +275,23 @@ Want one of these sooner? [Open an issue](https://github.com/sa-es-ir/rookery/is
 Issues and PRs are welcome. The test suite needs no setup:
 
 ```bash
-python test_agent.py   # the whole suite: plain asserts, no framework, no network
+dotnet run --project server/Rookery.Tests   # the whole suite: plain asserts, no framework, no network
 ```
 
 <details>
 <summary><b>Dry runs — the webhook's code path, without a webhook</b></summary>
 
 ```bash
-python agent.py owner/repo 12              # plan the issue, as if just labelled
-python agent.py owner/repo 12 approve      # run the task loop, push, open the draft PR
-python agent.py owner/repo 12 use sqlite   # anything else is fed back as a reply
-python agent.py owner/repo 12 @rookery-agent check the migration   # review PR 12
+# with ROOKERY_HOME set to the repo root
+dotnet run --project server/Rookery -- owner/repo 12              # plan the issue, as if just labelled
+dotnet run --project server/Rookery -- owner/repo 12 approve      # run the task loop, push, open the draft PR
+dotnet run --project server/Rookery -- owner/repo 12 use sqlite   # anything else is fed back as a reply
+dotnet run --project server/Rookery -- owner/repo 12 @rookery-agent check the migration   # review PR 12
 ```
 
 </details>
 
-`agent.py` is the pipeline; `web.py` is the webhook, sign-in, API and the portal in `ui/`.
+The server is in `server/Rookery`: `Flows/` is the pipeline; `Web/` is the webhook, sign-in, API and the portal in `ui/`.
 [CLAUDE.md](CLAUDE.md) documents the architecture and the invariants that must not be
 softened — read it before a change to the safety rules.
 

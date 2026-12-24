@@ -1,0 +1,509 @@
+[
+ {
+  "why": "session id: one per repo#issue/key",
+  "fn": "uuid5",
+  "args": [
+   "o/r#12/plan"
+  ],
+  "out": "dd590912-484d-5f45-b801-a6c166393b59"
+ },
+ {
+  "why": "each task its own",
+  "fn": "uuid5",
+  "args": [
+   "o/r#12/task-0"
+  ],
+  "out": "0f4b150f-3566-5a3d-8535-20775a240fed"
+ },
+ {
+  "why": "per_job adds the job id",
+  "fn": "uuid5",
+  "args": [
+   "o/r#12/review/job-7"
+  ],
+  "out": "0c872af8-2ab1-5c8d-bfea-c9b86161c3db"
+ },
+ {
+  "why": "UTF-8 bytes, not UTF-16",
+  "fn": "uuid5",
+  "args": [
+   "ö/r#1/plän 🤖"
+  ],
+  "out": "6abd4e59-5a30-578e-9177-525fa4b27a1e"
+ },
+ {
+  "why": "HMAC under a derived key, lower-case hex",
+  "fn": "mac",
+  "args": [
+   "YWJj"
+  ],
+  "out": "aca889b3825f0ac467962dbbf18c4b59adb53d45fdac5a9ddc2431fb7b9c7a12"
+ },
+ {
+  "why": "",
+  "fn": "approve",
+  "args": [
+   "approve"
+  ],
+  "out": true
+ },
+ {
+  "why": "leading space, any case",
+  "fn": "approve",
+  "args": [
+   "  LGTM, ship it"
+  ],
+  "out": true
+ },
+ {
+  "why": "",
+  "fn": "approve",
+  "args": [
+   "approved!"
+  ],
+  "out": true
+ },
+ {
+  "why": "",
+  "fn": "approve",
+  "args": [
+   "go ahead"
+  ],
+  "out": true
+ },
+ {
+  "why": "not at the start",
+  "fn": "approve",
+  "args": [
+   "I approve"
+  ],
+  "out": false
+ },
+ {
+  "why": "a word boundary",
+  "fn": "approve",
+  "args": [
+   "approves"
+  ],
+  "out": false
+ },
+ {
+  "why": "é is a word character",
+  "fn": "approve",
+  "args": [
+   "approveé"
+  ],
+  "out": false
+ },
+ {
+  "why": "a blank first line",
+  "fn": "approve",
+  "args": [
+   "\napprove"
+  ],
+  "out": true
+ },
+ {
+  "why": "no culture casing",
+  "fn": "approve",
+  "args": [
+   "İ approve"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "mention",
+  "args": [
+   "@rookery-agent fix the tests"
+  ],
+  "out": "fix the tests"
+ },
+ {
+  "why": "any case, mid-line",
+  "fn": "mention",
+  "args": [
+   "hey @Rookery-Agent, why?"
+  ],
+  "out": "hey , why?"
+ },
+ {
+  "why": "only asking: an empty note",
+  "fn": "mention",
+  "args": [
+   "@rookery-agent review again"
+  ],
+  "out": ""
+ },
+ {
+  "why": "part of an address",
+  "fn": "mention",
+  "args": [
+   "mail me@rookery-agent.dev"
+  ],
+  "out": null
+ },
+ {
+  "why": "another login",
+  "fn": "mention",
+  "args": [
+   "@rookery-agents hi"
+  ],
+  "out": null
+ },
+ {
+  "why": "quoted",
+  "fn": "mention",
+  "args": [
+   "> @rookery-agent fix"
+  ],
+  "out": null
+ },
+ {
+  "why": "code",
+  "fn": "mention",
+  "args": [
+   "see `@rookery-agent`"
+  ],
+  "out": null
+ },
+ {
+  "why": "fenced",
+  "fn": "mention",
+  "args": [
+   "```\n@rookery-agent\n```\nno"
+  ],
+  "out": null
+ },
+ {
+  "why": "an open fence runs to the end",
+  "fn": "mention",
+  "args": [
+   "```\n@rookery-agent never closed"
+  ],
+  "out": null
+ },
+ {
+  "why": "non-ASCII note",
+  "fn": "mention",
+  "args": [
+   "@rookery-agent prüfe das 🤖"
+  ],
+  "out": "prüfe das 🤖"
+ },
+ {
+  "why": "the owner's other repos only",
+  "fn": "named",
+  "args": [
+   "see o/shop and https://github.com/o/ui/pull/3, x/y, o/r"
+  ],
+  "out": [
+   "o/shop",
+   "o/ui"
+  ]
+ },
+ {
+  "why": "one repo, two spellings",
+  "fn": "named",
+  "args": [
+   "O/Shop. o/shop.git"
+  ],
+  "out": [
+   "o/Shop"
+  ]
+ },
+ {
+  "why": "part of a longer path",
+  "fn": "named",
+  "args": [
+   "a/o/shop me@o/shop"
+  ],
+  "out": []
+ },
+ {
+  "why": "",
+  "fn": "repo",
+  "args": [
+   "o/r"
+  ],
+  "out": true
+ },
+ {
+  "why": "fullmatch: no trailing newline",
+  "fn": "repo",
+  "args": [
+   "o/r\n"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "repo",
+  "args": [
+   "o/r/x"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "name",
+  "args": [
+   "repo-recon"
+  ],
+  "out": true
+ },
+ {
+  "why": "fullmatch",
+  "fn": "name",
+  "args": [
+   "repo\n"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "name",
+  "args": [
+   "-x"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "name",
+  "args": [
+   "Übung"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "config_file",
+  "args": [
+   "workflow.json"
+  ],
+  "out": true
+ },
+ {
+  "why": "",
+  "fn": "config_file",
+  "args": [
+   "agents/a-1.md"
+  ],
+  "out": true
+ },
+ {
+  "why": "",
+  "fn": "config_file",
+  "args": [
+   "agents/../x.md"
+  ],
+  "out": false
+ },
+ {
+  "why": "fullmatch",
+  "fn": "config_file",
+  "args": [
+   "workflow.json\n"
+  ],
+  "out": false
+ },
+ {
+  "why": "",
+  "fn": "conflict",
+  "args": [
+   "a\n<<<<<<< HEAD\nb"
+  ],
+  "out": true
+ },
+ {
+  "why": "a heading underline is no marker",
+  "fn": "conflict",
+  "args": [
+   "a\n=======\nb"
+  ],
+  "out": false
+ },
+ {
+  "why": "eight",
+  "fn": "conflict",
+  "args": [
+   "<<<<<<<<"
+  ],
+  "out": false
+ },
+ {
+  "why": "alone on the last line",
+  "fn": "conflict",
+  "args": [
+   ">>>>>>>"
+  ],
+  "out": true
+ },
+ {
+  "why": "paths, lines, prose",
+  "fn": "where",
+  "args": [
+   "a/b.py:42, c.md:L3-L9; the README"
+  ],
+  "out": [
+   [
+    "a/b.py",
+    "42"
+   ],
+   [
+    "c.md",
+    "3"
+   ],
+   [
+    "the",
+    ""
+   ],
+   [
+    "README",
+    ""
+   ]
+  ]
+ },
+ {
+  "why": "Python's \\d takes any Unicode digit",
+  "fn": "where",
+  "args": [
+   "x.py:٣"
+  ],
+  "out": [
+   [
+    "x.py",
+    "٣"
+   ]
+  ]
+ },
+ {
+  "why": "the first sentence, no backticks",
+  "fn": "summary",
+  "args": [
+   "Add `x`. Then more."
+  ],
+  "out": "Add x."
+ },
+ {
+  "why": "cut at a space",
+  "fn": "summary",
+  "args": [
+   "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+  ],
+  "out": "word word word word word word word word word word word word word word word word word word word…"
+ },
+ {
+  "why": "100 code points fit, though 200 UTF-16 units",
+  "fn": "summary",
+  "args": [
+   "🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖"
+  ],
+  "out": "🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖"
+ },
+ {
+  "why": "cut by code point",
+  "fn": "summary",
+  "args": [
+   "🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖"
+  ],
+  "out": "🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖🤖…"
+ },
+ {
+  "why": "cut at a space, never inside an emoji",
+  "fn": "summary",
+  "args": [
+   "🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 "
+  ],
+  "out": "🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖 🤖…"
+ },
+ {
+  "why": "html.escape: &#x27; and &quot;, non-ASCII as it is",
+  "fn": "fold",
+  "args": [
+   "it's <b> & \"é\" 🤖",
+   "body"
+  ],
+  "out": "<details><summary>it&#x27;s &lt;b&gt; &amp; &quot;é&quot; 🤖</summary>\n\nbody\n\n</details>"
+ },
+ {
+  "why": "",
+  "fn": "splitlines",
+  "args": [
+   "a\r\nb\rc\nd\n"
+  ],
+  "out": [
+   "a",
+   "b",
+   "c",
+   "d"
+  ]
+ },
+ {
+  "why": "str.splitlines splits on all of these",
+  "fn": "splitlines",
+  "args": [
+   "a\u000bb\fc\u001cde f g"
+  ],
+  "out": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "g"
+  ]
+ },
+ {
+  "why": "",
+  "fn": "splitlines",
+  "args": [
+   "a\n\nb"
+  ],
+  "out": [
+   "a",
+   "",
+   "b"
+  ]
+ },
+ {
+  "why": "json.dumps: ASCII escapes, ', ' and ': ', key order kept",
+  "fn": "dumps",
+  "args": [
+   {
+    "b": "é🤖",
+    "a": [
+     1,
+     1.0,
+     0.1,
+     true,
+     null
+    ],
+    "s": "<&'\"/\\\n"
+   }
+  ],
+  "out": "{\"b\": \"\\u00e9\\ud83e\\udd16\", \"a\": [1, 1.0, 0.1, true, null], \"s\": \"<&'\\\"/\\\\\\n\"}"
+ },
+ {
+  "why": "float repr",
+  "fn": "dumps",
+  "args": [
+   {
+    "x": 1e-07,
+    "y": 1e+16,
+    "z": 12.5
+   }
+  ],
+  "out": "{\"x\": 1e-07, \"y\": 1e+16, \"z\": 12.5}"
+ },
+ {
+  "why": "sealed by Python with KEY_SECRET fixture-secret",
+  "fn": "unseal",
+  "args": [
+   "U2FsdGVkX18MhIGL5A1oykyZLrfzMGdYRePmLqz7WE8=.81e88c00ac980c26b49773e1bd218a1009348583b3a8caa06e5e7c27da9ca6cb"
+  ],
+  "out": "not-a-real-key"
+ }
+]
