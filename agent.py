@@ -1774,6 +1774,8 @@ PR_VERDICTS = DEFAULTS["pr_verdicts"]
 REVIEW_VERDICTS = DEFAULTS["review_verdicts"]
 CHECK_VERDICTS = DEFAULTS["check_verdicts"]
 SEVERITY = DEFAULTS["severity"]
+# a string kept whole, or a comma right before a closer: some models end every object with one
+TRAILING = re.compile(r'("(?:[^"\\]|\\.)*")|,(\s*[}\]])', re.S)
 REVIEW_JSON = re.compile(r"<review>\s*(?:```(?:json)?\s*)?(.*?)\s*(?:```\s*)?</review>", re.S)
 # cut, never failed: the review is already paid for
 REVIEW_CAPS = DEFAULTS["review_caps"]
@@ -1815,7 +1817,7 @@ def render_review(verdict, text, by, verdicts=PR_VERDICTS, level="##", wt=None):
     # a model sometimes drops the last `}` after a whole findings list: a closer added, never content
     for end in ("", "}"):
         try:
-            r = json.loads(m.group(1) + end)
+            r = json.loads(TRAILING.sub(lambda c: c[1] or c[2], m.group(1) + end))
             break
         except ValueError as e:
             err = err if end else e

@@ -154,6 +154,24 @@
    "error": "no <review> JSON"
   },
   {
+   "why": "a comma before a closer is let through, one inside a string is kept",
+   "verdict": "minor-changes",
+   "text": "<review>{\"summary\": \"s\", \"findings\": [\n {\"severity\": \"low\", \"title\": \"keep ,} and \\\",]\\\"\", \"detail\": \"d\",\n },\n],}</review>",
+   "verdicts": "pr",
+   "level": "##",
+   "wt": false,
+   "expect": "## 🟡 Minor changes\n\n🔎 **1 finding** · ⚪ 1 low\n\ns\n\n| # | Severity | Where | Finding |\n|---|---|---|---|\n| 1 | ⚪ low |  | keep ,} and \",]\" |\n\n<details><summary>Details</summary>\n\n**1. keep ,} and \",]\"**\n\nd\n\n</details>\n\n<sub>rk:x</sub>\n"
+  },
+  {
+   "why": "a trailing comma and a dropped last }",
+   "verdict": "minor-changes",
+   "text": "<review>{\"summary\": \"s\", \"findings\": [{\"severity\": \"low\", \"title\": \"t\",}],</review>",
+   "verdicts": "pr",
+   "level": "##",
+   "wt": false,
+   "expect": "## 🟡 Minor changes\n\n🔎 **1 finding** · ⚪ 1 low\n\ns\n\n| # | Severity | Where | Finding |\n|---|---|---|---|\n| 1 | ⚪ low |  | t |\n\n<sub>rk:x</sub>\n"
+  },
+  {
    "why": "does not parse",
    "verdict": "safe-to-merge",
    "text": "<review>{nope</review>",

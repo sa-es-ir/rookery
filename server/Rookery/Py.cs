@@ -126,10 +126,10 @@ public static class Py
     public static JsonArray List(IEnumerable<string> items) => [.. items.Select(i => JsonValue.Create(i))];
 
     /// <summary>json.loads(): a repeated key's last value wins, where JsonNode.Parse would throw.
-    /// JsonException when it does not parse.</summary>
-    public static JsonNode? Loads(string text)
+    /// JsonException when it does not parse. `trailing`: a model wrote it, so a comma before a closer is let through.</summary>
+    public static JsonNode? Loads(string text, bool trailing = false)
     {
-        using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 900 });
+        using var doc = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 900, AllowTrailingCommas = trailing });
         try
         {
             return Node(doc.RootElement);

@@ -195,6 +195,8 @@ pub fn review(spec: Option<String>, note: Option<String>, mcp: bool) -> Result<(
     Ok(())
 }
 
+// a string kept whole, or a comma right before a closer: some models end every object with one
+static TRAILING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?s)("(?:[^"\\]|\\.)*")|,(\s*[}\]])"#).unwrap());
 static REVIEW_JSON: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)<review>\s*(?:```(?:json)?\s*)?(.*?)\s*(?:```\s*)?</review>").unwrap());
 // path, optional :line or :line-line
@@ -262,9 +264,10 @@ pub fn render_review(verdict: &str, text: &str, by: &str, verdicts: &str, level:
     }
     let m = REVIEW_JSON.captures(text).ok_or_else(|| bad("has no <review> JSON".into()))?;
     // a model sometimes drops the last `}` after a whole findings list: a closer added, never content
-    let r: Value = match serde_json::from_str(&m[1]) {
+    let json = TRAILING.replace_all(&m[1], "$1$2");
+    let r: Value = match serde_json::from_str(&json) {
         Ok(r) => r,
-        Err(e) => serde_json::from_str(&format!("{}}}", &m[1])).map_err(|_| bad(format!("has <review> JSON that does not parse ({e})")))?,
+        Err(e) => serde_json::from_str(&TRAILING.replace_all(&format!("{json}}}"), "$1$2")).map_err(|_| bad(format!("has <review> JSON that does not parse ({e})")))?,
     };
     let sev = DEFAULTS["severity"].as_object().unwrap();
     let fs = r.get("findings").and_then(Value::as_array).filter(|fs| fs.iter().all(|f| {

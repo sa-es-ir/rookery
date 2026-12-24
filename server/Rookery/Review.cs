@@ -55,13 +55,13 @@ public static partial class Review
         JsonNode? parsed;
         try
         {
-            parsed = Py.Loads(m.Groups[1].Value);
+            parsed = Py.Loads(m.Groups[1].Value, trailing: true);
         }
         catch (JsonException e)
         {
             try   // a model sometimes drops the last } after a whole findings list: a closer added, never content
             {
-                parsed = Py.Loads(m.Groups[1].Value + "}");
+                parsed = Py.Loads(m.Groups[1].Value + "}", trailing: true);
             }
             catch (JsonException)
             {
