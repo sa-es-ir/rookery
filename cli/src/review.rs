@@ -1,6 +1,6 @@
-//! agent.py's render_review() and located(): a reviewer's STATUS and <review> JSON -> the markdown
+//! The server's Review.Render() and Review.Located(): a reviewer's STATUS and <review> JSON -> the markdown
 //! of its section. A reply off that shape fails, like a missing STATUS marker. fixtures/review.json
-//! holds both sides to the same output. And `rookery review`: agent.py's review_pr() on a local
+//! holds both sides to the same output. And `rookery review`: the server's PrReview.Run() on a local
 //! range, with pr_diff() and reviewed_at().
 use crate::claude::{self, Job, tail};
 use crate::plan::{dirty, print_md, wt_root};
@@ -13,11 +13,11 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// agent.py's LOCKFILES: in the stat, never in the diff
+/// The server's PrReview.Lockfiles: in the stat, never in the diff
 const LOCKFILES: [&str; 2] = [":(exclude)*package-lock.json", ":(exclude)*.lock"];
 static FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^diff --git ").unwrap());
 
-/// agent.py's pr_diff(): the stat whole, then the diff without lockfiles, cut at the last file
+/// The server's PrReview.Diff(): the stat whole, then the diff without lockfiles, cut at the last file
 /// boundary before `cap` characters, naming the files cut. Run here, not by the agent, so the
 /// user's RTK hook (which drops hunk lines) never sees it.
 pub fn pr_diff(wt: &Path, since: &str, cap: usize) -> Result<String, String> {
@@ -87,7 +87,7 @@ pub fn range(root: &Path, spec: Option<&str>) -> Result<(String, String, bool), 
     Ok((base, head, true))
 }
 
-/// agent.py's drop_pr_worktree(): the review's worktree is never committed to, so removing it
+/// The server's PrReview.Drop(): the review's worktree is never committed to, so removing it
 /// can never lose work.
 fn drop_wt(root: &Path, wt: &Path) -> Result<(), String> {
     if wt.exists() {
@@ -133,7 +133,7 @@ pub fn review(spec: Option<String>, note: Option<String>, mcp: bool) -> Result<(
     };
     job.begin(&r, "review");
     job.step("review", json!({"base": base, "ref": head, "head": head_sha, "since": since, "note": note.is_some()}));
-    // agent.py's reviewed_at(): kept only once rendered, so a file here is a review that ended ok.
+    // The server's PrReview.ReviewedAt(): kept only once rendered, so a file here is a review that ended ok.
     // Keyed by the merge base, not base's tip: base moving on does not change the diff.
     let saved = r.state.join("reviews").join(format!("{}-{}.md", &since[..12], &head_sha[..12]));
     if note.is_none() && let Ok(t) = fs::read_to_string(&saved) {
@@ -364,7 +364,7 @@ mod tests {
         g(&["commit", "-q", "--allow-empty", "-m", "base"]);
         assert!(range(&d, None).unwrap_err().contains("found no base branch"), "on main, with nothing it forked from");
         g(&["checkout", "-q", "-b", "feat"]);
-        // test_agent.py's pr_diff case, byte for byte
+        // The server tests' pr_diff case, byte for byte
         for (name, text) in [("a.txt", "a\n".to_string()), ("b.txt", "b".repeat(300) + "\n"), ("c.txt", "c\n".into()),
                              ("package-lock.json", "{}\n".into()), ("web/yarn.lock", "x\n".into())] {
             fs::create_dir_all(d.join(name).parent().unwrap()).unwrap();

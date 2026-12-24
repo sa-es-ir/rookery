@@ -11,8 +11,8 @@ namespace Rookery;
 /// exception is a bug, and report() files it.</summary>
 public class RookeryException(string message) : Exception(message);
 
-/// <summary>Where Python and .NET disagree on text, files and JSON, Python's way: both servers must cut,
-/// split and print the same. Lengths and cuts count code points, never UTF-16 units.</summary>
+/// <summary>Where Python and .NET disagree on text, files and JSON, Python's way: stored rows, prompts and
+/// fixtures/ were written with it. Lengths and cuts count code points, never UTF-16 units.</summary>
 public static class Py
 {
     private static readonly UTF8Encoding Utf8 = new(false, throwOnInvalidBytes: true);

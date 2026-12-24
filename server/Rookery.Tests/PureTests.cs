@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using Rookery;
 using static Assert;
 
-/// <summary>Functions of text and files, over fixtures/*.json: the cases Python and the local CLI run too.</summary>
+/// <summary>Functions of text and files, over fixtures/*.json: the cases the local CLI runs too.</summary>
 internal static class PureTests
 {
     public static void Run()
@@ -43,7 +43,7 @@ internal static class PureTests
                 Equal(Texts.Unmark(S(f["text"]), m), S(f["reply"]), "unmark: " + f["why"]);
         }
 
-        // port.json: Python's own output, function by function
+        // port.json: recorded from the Python server this one replaced, function by function
         var calls = new Dictionary<string, Func<JsonArray, JsonNode?>>
         {
             ["uuid5"] = a => Py.Uuid5(S(a[0])),

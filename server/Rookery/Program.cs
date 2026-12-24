@@ -1,4 +1,4 @@
-// The .NET server, being ported from agent.py and web.py (ai-plans/dotnet-rewrite.md): the webhook and dry runs, no portal yet.
+// No arguments: the webhook and the portal. With them, a dry run (below).
 using Rookery;
 
 if (Config.AppId == "" || !File.Exists(Config.AppKey))

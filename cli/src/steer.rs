@@ -1,5 +1,5 @@
 //! What steers the agent, read from the base commit once per run, never the working tree:
-//! agent.py's workflow(), frontmatter(), parse_agent() and steer(). The owner layer
+//! The server's Steering.Workflow(), Steering.Frontmatter(), Steering.ParseAgent() and Steering.Steer(). The owner layer
 //! (<owner>/.rookery on the server) is ~/.rookery/defaults here.
 use crate::text::{DEFAULTS, cap, names, splitlines};
 use regex::Regex;
@@ -179,12 +179,12 @@ pub fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(out.stdout)
 }
 
-/// git's output as trimmed text, as agent.py's sh() returns it.
+/// git's output as trimmed text, as the server's Shell.Sh() returns it.
 pub fn git_text(root: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&git(root, args)?).trim().to_string())
 }
 
-/// The base commit's file at `p`, trimmed like agent.py's blob(); "" when there is none.
+/// The base commit's file at `p`, trimmed like the server's Steering.Blob(); "" when there is none.
 fn blob(root: &Path, sha: &str, p: &str) -> String {
     git_text(root, &["cat-file", "blob", &format!("{sha}:{p}")]).unwrap_or_default()
 }
@@ -193,7 +193,7 @@ fn blob(root: &Path, sha: &str, p: &str) -> String {
 pub const GUIDES: [&str; 2] = ["CLAUDE.md", "AGENTS.md"];
 
 /// (file, text) of the first of GUIDES that `read` finds non-empty, empty when none does
-/// (agent.py's guide(); fixtures/guide.json).
+/// (the server's Steering.Guide(); fixtures/guide.json).
 pub fn guide(read: impl Fn(&str) -> String) -> (String, String) {
     GUIDES.iter().map(|f| (f.to_string(), read(f))).find(|(_, t)| !t.is_empty()).unwrap_or_default()
 }

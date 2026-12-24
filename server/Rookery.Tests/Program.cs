@@ -1,6 +1,5 @@
 // Run: dotnet run --project server/Rookery.Tests  (no framework, no network; openssl on PATH). `run-as <user>` runs only the
-// two-user check, which run-as.sh sets a container up for. Ported from
-// test_agent.py phase by phase.
+// two-user check, which run-as.sh sets a container up for.
 using Rookery;
 
 if (args is ["child", ..])

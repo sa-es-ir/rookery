@@ -459,7 +459,7 @@ internal static class WebTests
         Check(home.Status == 200 && Header(home, "Content-Type") == "text/html" && Text(home).Contains("class=\"hero\""), "/ is the landing page");
         foreach (var (file, type) in new[] { ("styles.css", "text/css"), ("flow.js", "text/javascript"), ("favicon.png", "image/png"), ("rookery.jpg", "image/jpeg"), ("portal.html?x=1#keys", "text/html") })
             Check(Req("GET", "/" + file) is { Status: 200 } r && Header(r, "Content-Type") == type, file);
-        foreach (var bad in new[] { "/agent.py", "/../agent.py", "/%2e%2e/agent.py", "/.env", "/ui/portal.html", "/..\\agent.py", "/docs/../agent.py", "/docs/%2e%2e/CLAUDE.md",
+        foreach (var bad in new[] { "/CLAUDE.md", "/../CLAUDE.md", "/%2e%2e/CLAUDE.md", "/.env", "/ui/portal.html", "/..\\CLAUDE.md", "/docs/../CLAUDE.md", "/docs/%2e%2e/CLAUDE.md",
             "/docs/..%2fCLAUDE.md", "/docs/nope.md", "/docs/overview.html", "/docs/", "/docs/nope", "/portal.html\n", "" })
             Status(Req("GET", bad), 404, "outside: " + bad);
         Status(Req("POST", "/styles.css"), 404, "GET only");

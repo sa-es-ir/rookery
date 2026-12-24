@@ -1,6 +1,6 @@
 //! `rookery config`: the provider every `claude` call runs on, and its API key, kept in
 //! ~/.rookery/config.json (`provider`, `keys`, next to `max_usd`). The table (URL, what the
-//! aliases resolve to, prices) is agent.py's PROVIDERS, from prompts/defaults.json. `claude` is the
+//! aliases resolve to, prices) is the server's Config.Defaults.Providers, from prompts/defaults.json. `claude` is the
 //! user's own /login: no key, and the call's env is left as it is.
 use crate::text::DEFAULTS;
 use crate::{input, paint};
@@ -96,7 +96,7 @@ pub fn describe(name: &str, key: Option<&str>) -> String {
     format!("{}{}", label(name), key.map(|k| format!(" (key {})", last4(k))).unwrap_or_default())
 }
 
-/// agent.py's provider_env(): the env overrides for one call; none for the login.
+/// The server's Providers.Env(): the env overrides for one call; none for the login.
 pub fn env(name: &str, key: Option<&str>) -> Vec<(String, String)> {
     let Some(key) = key else { return vec![] };
     let p = &table()[name];
@@ -106,7 +106,7 @@ pub fn env(name: &str, key: Option<&str>) -> Vec<(String, String)> {
     e
 }
 
-/// agent.py's cost_of(): the CLI's own figure on Claude, the provider's price table elsewhere
+/// The server's Providers.CostOf(): the CLI's own figure on Claude, the provider's price table elsewhere
 /// (USD per million tokens: input, cache hit, output). A model the table lacks is an error.
 pub fn cost(out: &Value, name: &str) -> Result<f64, String> {
     let Some(price) = table()[name]["price"].as_object() else { return Ok(out["total_cost_usd"].as_f64().unwrap_or(0.0)) };
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn env_and_cost_are_the_servers() {
-        // test_agent.py holds agent.py's provider_env() and cost_of() to these same numbers
+        // server/Rookery.Tests holds the server's Providers.Env() and Providers.CostOf() to these same numbers
         assert!(env("claude", None).is_empty());
         let e: Map<String, Value> = env("deepseek", Some("sk-test")).into_iter().map(|(k, v)| (k, v.into())).collect();
         assert_eq!(Value::Object(e), json!({

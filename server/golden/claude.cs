@@ -20,7 +20,7 @@ var plugin = Value("--plugin-dir=");
 var plans = args.Where(a => a.StartsWith("--add-dir=")).Select(a => a["--add-dir=".Length..])
     .FirstOrDefault(d => Path.GetFileName(d).StartsWith("plans-"));
 
-// not CLIENT_SECRET: Python's dry run never imports web.py, which pops it
+// not CLIENT_SECRET: the Python server that recorded expected/ left it in the env of a dry run
 string[] secrets = ["GH_TOKEN", "GITHUB_TOKEN", "GIT_CONFIG_VALUE_0", "ANTHROPIC_API_KEY", "CLAUDE_API_KEY",
     "DEEPSEEK_API_KEY", "ZAI_API_KEY", "KEY_SECRET"];
 var calls = Path.Combine(home, "calls.jsonl");

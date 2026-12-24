@@ -1,4 +1,4 @@
-//! What agent.py shares with this binary: the prompts and defaults it reads at import, and how
+//! What the server shares with this binary: the prompts and defaults it reads at import, and how
 //! a reply is parsed. fixtures/*.json hold both sides to the same behaviour.
 use regex::Regex;
 use serde_json::Value;
@@ -29,7 +29,7 @@ pub static DEFAULTS: LazyLock<Value> = LazyLock::new(|| {
         .expect("prompts/defaults.json")
 });
 
-/// prompts/<name>.md as agent.py reads it: a CRLF checkout reads as LF there too.
+/// prompts/<name>.md as the server reads it: a CRLF checkout reads as LF there too.
 pub fn prompt(name: &str) -> String {
     let (_, t) = PROMPTS.iter().find(|(n, _)| *n == name).unwrap_or_else(|| panic!("no prompts/{name}.md"));
     t.replace("\r\n", "\n")
@@ -84,7 +84,7 @@ fn grouped(v: &str) -> String {
     out
 }
 
-// alone on its line; markdown bold or code around it is tolerated (agent.py's MARKER, same pattern)
+// alone on its line; markdown bold or code around it is tolerated (the server's Texts.Marker, same pattern)
 static MARKER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^(?:\*\*|`)?STATUS:(?:\*\*)?[ \t]*([\w-]+)[ \t]*(?:\*\*|`)?[ \t]*$").unwrap()
 });
@@ -99,7 +99,7 @@ pub fn marker(text: &str) -> Option<(String, String)> {
     Some((c[1].to_string(), unfence(reply).map_or(reply, str::trim).to_string()))
 }
 
-/// agent.py's FENCED, ```[\w-]*\n((?:(?!```).)*?)\n?```, fullmatched: the regex crate has no
+/// The server's Texts.Fenced, ```[\w-]*\n((?:(?!```).)*?)\n?```, fullmatched: the regex crate has no
 /// lookahead, so by hand. The first ``` after the opening line must be the closing one.
 pub fn unfence(s: &str) -> Option<&str> {
     let (info, body) = s.strip_prefix("```")?.split_once('\n')?;
@@ -112,20 +112,20 @@ pub fn unfence(s: &str) -> Option<&str> {
 
 static TASK_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?mi)^[ \t]*[-*] \[( |x)(\] .+)$").unwrap());
 
-/// agent.py's read_tasks() on tasks.md's text -> [(byte offset of the checkbox char, done?, text)].
+/// The server's Texts.ReadTasks() on tasks.md's text -> [(byte offset of the checkbox char, done?, text)].
 pub fn read_tasks(text: &str) -> Vec<(usize, bool, String)> {
     TASK_LINE.captures_iter(text)
         .map(|c| (c.get(1).unwrap().start(), &c[1] != " ", c[2][2..].trim().to_string()))
         .collect()
 }
 
-/// agent.py's tick(): the checkbox at `at` (from read_tasks()) becomes `x`. One byte, so the
+/// The server's Texts.Tick(): the checkbox at `at` (from Texts.ReadTasks()) becomes `x`. One byte, so the
 /// task text around it is never disturbed. The orchestrator ticks, never the agent.
 pub fn tick(text: &str, at: usize) -> String {
     format!("{}x{}", &text[..at], &text[at + 1..])
 }
 
-/// agent.py's summary(): a task's first sentence, plain, cut to summary_cap: the line a reader scans.
+/// The server's Texts.Summary(): a task's first sentence, plain, cut to summary_cap: the line a reader scans.
 pub fn summary(text: &str) -> String {
     let t = text.replace('`', "");
     let s = t.char_indices().find(|&(i, c)| c == '.' && t[i + 1..].starts_with(char::is_whitespace)).map_or(&t[..], |(i, _)| &t[..=i]);
@@ -142,7 +142,7 @@ static QUESTIONS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\s*<questi
 /// A planner's questions, each with its options (default first). fixtures/questions.json.
 pub type Questions = Vec<(String, Vec<String>)>;
 
-/// agent.py's unasked(): a plan reply minus its `<questions>` JSON, and that JSON as the picker's
+/// The server's Texts.Unasked(): a plan reply minus its `<questions>` JSON, and that JSON as the picker's
 /// questions; None when there is none, it does not parse, or a question has no options.
 pub fn questions(msg: &str) -> (String, Option<Questions>) {
     let text = QUESTIONS.replace_all(msg, "\n\n").trim().to_string();

@@ -9,7 +9,7 @@ namespace Rookery;
 /// <param name="ReviewPrs">Review every same-repo PR once, when it is opened.</param>
 public record RepoSettings(bool LocalPlans = true, bool ReviewPrs = false);
 
-/// <summary>rookery.db, shared with agent.py until that is gone: no schema change. The usage behind the caps, the
+/// <summary>rookery.db. The usage behind the caps, the
 /// run log, and what the portal stores.</summary>
 public static class Db
 {

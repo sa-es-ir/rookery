@@ -1,4 +1,4 @@
-//! `rookery new` and `rookery reply`: agent.py's plan() on a local item. The item's state is
+//! `rookery new` and `rookery reply`: the server's Plan.Run() on a local item. The item's state is
 //! items/<n>/state.json (the server's phase labels, without `rookery:`); its plan files sit beside
 //! it, outside the worktree, never committed.
 use crate::cancel;
@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// agent.py's plan() says this at the end of a plan; here the next command is printed instead
+/// The server's Plan.Run() says this at the end of a plan; here the next command is printed instead
 const REPLY_APPROVE: &str = "Reply `approve` to implement.";
 
 /// The next item number. `next` holds it, and making items/<n> claims it: two `new`s at once
@@ -112,7 +112,7 @@ pub fn worktree(r: &Repo, st: &Value) -> Result<PathBuf, String> {
     Ok(wt)
 }
 
-/// agent.py's keep_plans_only(keep=()): the plan files live outside the worktree here, so
+/// The server's Plan.Revert(): the plan files live outside the worktree here, so
 /// nothing in it is the plan's. Reverts whatever the agent left, never raises over it (a reply
 /// loop calls this again and again) -> the reverted paths.
 pub fn keep_plans_only(wt: &Path) -> Result<Vec<String>, String> {
@@ -254,7 +254,7 @@ fn pick_answers(qs: &Questions) -> Option<String> {
     }
 }
 
-/// agent.py's plan(): steering from base, one plan-slot call, everything but the plan files
+/// The server's Plan.Run(): steering from base, one plan-slot call, everything but the plan files
 /// reverted, then awaiting-input or awaiting-approval. A failure leaves the item in `error`.
 fn plan(r: &Repo, n: u64, body: &str, resume: bool, mcp: bool) -> Result<(), String> {
     let mut st = load(r, n)?;

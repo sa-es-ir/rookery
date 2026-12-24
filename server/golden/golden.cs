@@ -1,10 +1,11 @@
 // Golden runs: one server's dry-run forms on a sandbox repo with the fake claude (claude.cs), and what they
 // left on GitHub, on the branch, in the run log and in every claude call, with ids and shas normalised.
-//   dotnet run server/golden/golden.cs -- <out dir> <empty work dir> <owner/repo> -- python agent.py
+//   dotnet run server/golden/golden.cs -- <out dir> <empty work dir> <owner/repo> -- server/Rookery/bin/Debug/net11.0/Rookery
 // It opens real issues and draft PRs there, and closes them at the end. Compare two servers with
 //   git diff --no-index server/golden/expected <out dir>
-// expected/ was recorded from agent.py with the sandbox's main at bc3d9d5b6c1f: its CLAUDE.md, .rookery/
-// and files are part of the output, so record again from agent.py if that branch moves.
+// expected/ was recorded from the Python server this one replaced, with the sandbox's main at bc3d9d5b6c1f:
+// its CLAUDE.md, .rookery/ and files are part of the output, so record again if that branch moves.
+// Set ROOKERY_HOME to the repo root.
 #:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property InvariantGlobalization=true

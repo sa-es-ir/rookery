@@ -1,6 +1,6 @@
 # Deploying Rookery to a Linux server
 
-Ubuntu 24.04 LTS. The orchestrator is stdlib-only Python; everything hard is in the two
+Ubuntu 24.04 LTS. The orchestrator is one .NET 11 service; everything hard is in the two
 CLIs it shells out to (`gh`, `claude`). Written against a real deploy — the gotchas at
 the bottom each cost an hour, read them before you start.
 
@@ -10,7 +10,7 @@ user it runs as.
 ## 0. Before you start
 
 - A **GitHub App** (step 5): permissions Contents RW, Issues RW, Pull requests RW,
-  Metadata R — what `agent.py` uses — plus Actions RW, Checks RW, Discussions RW,
+  Metadata R — what Rookery uses — plus Actions RW, Checks RW, Discussions RW,
   Workflows RW and Commit statuses R, Claude's own GitHub App's set minus Webhooks
   (unused today: the App asks for Claude's App set, not only what it uses); events Issues + Issue comment + Pull request;
   installed on the target repo. Its App ID,
@@ -33,11 +33,15 @@ user it runs as.
 
 ```bash
 ssh root@SERVER_IP
-apt update && apt install -y gh tmux
+apt update && apt install -y gh tmux software-properties-common
+add-apt-repository -y ppa:dotnet/backports
+apt install -y aspnetcore-runtime-11.0
+dotnet --list-runtimes    # Microsoft.AspNetCore.App 11.0.x and Microsoft.NETCore.App 11.0.x
 ```
 
-Python 3.12, git and curl ship with 24.04. `gh` from universe (2.45) is new enough for
-every call `agent.py` makes.
+Git, curl and openssl ship with 24.04. `gh` from universe (2.45) is new enough for
+every call Rookery makes. The runtime is enough here: you build on your own machine (step 3),
+which needs the .NET 11 SDK.
 
 Node 22+ is required by the `claude` npm package — 24.04's `npm` pulls Node 18, which
 fails in confusing ways:
@@ -56,19 +60,25 @@ mkdir -p /opt/rookery /home/rookery/.claude
 ```
 
 Run as a normal user, not root: `claude` refuses `--permission-mode bypassPermissions`
-under uid 0, which is what `agent.py` uses.
+under uid 0, which is what Rookery uses.
 
 ## 3. Copy the files — your machine
 
 ```bash
-scp agent.py web.py test_agent.py root@SERVER_IP:/opt/rookery/
-scp -r agents skills docs root@SERVER_IP:/opt/rookery/
+dotnet run --project server/Rookery.Tests     # the test suite: no network, plain asserts
+dotnet publish server/Rookery -c Release -r linux-x64 --self-contained false -o server/Rookery/bin/publish
 ssh root@SERVER_IP mkdir -p /opt/rookery/ui
-scp ui/index.html ui/portal.html ui/docs.html ui/styles.css ui/flow.js ui/rookery.jpg ui/favicon.png ui/about.html ui/og.png root@SERVER_IP:/opt/rookery/ui/
+scp -r server/Rookery/bin/publish root@SERVER_IP:/opt/rookery/dotnet
+scp -r agents skills docs prompts root@SERVER_IP:/opt/rookery/
+scp ui/*.* root@SERVER_IP:/opt/rookery/ui/
 scp .env root@SERVER_IP:/opt/rookery/
 scp path/to/your-app.private-key.pem root@SERVER_IP:/opt/rookery/app.pem
 scp ~/.claude/.credentials.json root@SERVER_IP:/home/rookery/.claude/.credentials.json
 ```
+
+The binary goes in `/opt/rookery/dotnet`; `ROOKERY_HOME` (step 10) tells it that `.env`, `ui/`,
+`prompts/` and the rest are one level up. From Windows, `chmod +x /opt/rookery/dotnet/Rookery`
+on the server afterwards.
 
 Skipped on purpose: `work/` (clones are made on the server — step 8),
 `ui/tui/` (the server only serves files directly in `ui/`), `.git`.
@@ -130,11 +140,11 @@ you deploy, or every job on `claude` fails.
 `/admin.html` is not linked from anywhere. It lists who signed in and sets the provider
 (below) for all owners or for one owner. For anyone not in `ADMINS`, its API is a 404.
 
-Per job, `agent.py` signs a JWT with the key (`openssl`), exchanges it for a one-hour
-installation token, and hands that to `gh` and `git` through `env=` — never
-`os.environ`, so the `claude` subprocess cannot read it. Comments, pushes and PRs all
-come from `<slug>[bot]`. `ME` in `agent.py` is that login: if your slug is not
-`rookery-gha`, change it there.
+Per job, Rookery signs a JWT with the key (`openssl`), exchanges it for a one-hour
+installation token, and hands that to `gh` and `git` through the environment of that one call — never
+its own, so the `claude` process cannot read it. Comments, pushes and PRs all
+come from `<slug>[bot]`. `Me` in `server/Rookery/Core/Config.cs` is that login: if your slug is not
+`rookery-gha`, change it there before you build.
 
 Do **not** run `gh auth login` on the box. Left logged in, `~/.config/gh/hosts.yml` is a
 long-lived personal token the agent could read; `gh auth status` should say
@@ -179,7 +189,7 @@ already ran as `rookery`: move `~/.claude/.credentials.json` across rather than 
 W=/opt/rookery/work
 mkdir -p $W/repos $W/memory && chown rookery:rookery $W/repos $W/memory
 chmod 700 $W/memory; chmod 600 $W/rookery.db $W/memory/* 2>/dev/null
-for d in $W/*_*; do    # existing worktree roots; new ones are set up by agent.py
+for d in $W/*_*; do    # existing worktree roots; new ones are set up by Rookery
   chgrp -R rookery-run "$d"; chmod -R g+rwX "$d"; find "$d" -type d -exec chmod g+s {} +
   find "$d" -mindepth 2 -maxdepth 2 -name .git -type f -exec chmod 644 {} +
 done
@@ -200,7 +210,7 @@ grep Groups /proc/$(systemctl show -p MainPID --value rookery)/status   # includ
 
 Known ceilings: every tenant's worktrees are still one user's (the sandbox fixes that), and
 a directory the agent creates without group write (an explicit `mkdir -m 700`) blocks its
-removal by `drop_worktree()` — it logs and the directory stays.
+removal when the PR closes — it logs and the directory stays.
 
 ### Another model provider — optional
 
@@ -219,7 +229,7 @@ PROVIDER=anthropic
 CLAUDE_API_KEY=sk-ant-...
 ```
 
-Use `CLAUDE_API_KEY`, not `ANTHROPIC_API_KEY`: `agent.py` removes that one at startup.
+Use `CLAUDE_API_KEY`, not `ANTHROPIC_API_KEY`: Rookery removes that one at startup.
 
 For GLM (Z.ai, pay-as-you-go API only, never the Coding Plan):
 
@@ -279,7 +289,7 @@ timeout 120 claude -p 'say ok' --output-format json </dev/null
 ```
 
 JSON with a `"result"` field means the whole chain works — this is the exact call
-`agent.py` makes. If it asks for auth, run plain `claude` once, finish the prompts,
+Rookery makes. If it asks for auth, run plain `claude` once, finish the prompts,
 `/exit`. That writes `~/.claude.json`, the onboarding flag the credentials file does not
 cover.
 
@@ -312,14 +322,14 @@ every tenant's agent would load. The hook is enough.
 
 **The exclusions are only one of two guards.** Deny rules match the command after the hook
 rewrites it. Without the exclusions, `git push` becomes `rtk git push` and *runs* (spike,
-2 October 2026). `claude()` also denies `rtk git push` / `rtk gh`, so a config reset doesn't
+2 October 2026). Rookery also denies `rtk git push` / `rtk gh`, so a config reset doesn't
 reopen the hole. Keep both.
 
 `rtk gain` shows the savings. To remove it: delete `~/.claude/settings.json`.
 
 ## 8. Target repos — GitHub, not the server
 
-There is no repo list to write. At startup `sync()` asks the App for every repository it
+There is no repo list to write. At startup Rookery asks the App for every repository it
 is installed on, clones each one over https into `$WORKSPACE/repos/<owner>_<repo>`
 (`WORKSPACE` defaults to `/opt/rookery/work`), creates the `rookery:*` labels, and takes
 the base branch from the repo's `default_branch`. After that, `installation` and
@@ -342,16 +352,26 @@ before triggering an issue there.
 For one-off `gh` calls as the App (there is no `gh` login on the box):
 
 ```bash
-tok() { (cd /opt/rookery && python3 -c "import agent; print(agent.token('$1'))"); }
+tok() (    # a subshell: APP_ID and APP_KEY stay in it
+  cd /opt/rookery && eval "$(grep -E '^APP_(ID|KEY)=' .env)"
+  b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+  field() { node -p "JSON.parse(require('fs').readFileSync(0)).$1"; }
+  api() { curl -fsS -H "Authorization: Bearer $jwt" "$@"; }
+  now=$(date +%s)
+  jwt=$(printf '{"alg":"RS256"}' | b64).$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now-60)) $((now+540)) "$APP_ID" | b64)
+  jwt=$jwt.$(printf %s "$jwt" | openssl dgst -sha256 -sign "$APP_KEY" -binary | b64)
+  id=$(api "https://api.github.com/repos/$1/installation" | field id)
+  api -X POST "https://api.github.com/app/installations/$id/access_tokens" | field token
+)
 GH_TOKEN=$(tok OWNER/REPO) gh issue list --repo OWNER/REPO
 ```
 
 Check `/opt/rookery/.env`: note `WEBHOOK_SECRET` for step 10. Optional: `RUN_CAP` (default
 30 `claude` calls) and `USD_CAP` (default 20) per repo per UTC day. Usage is in
-`$WORKSPACE/rookery.db`:
+`$WORKSPACE/rookery.db`; the portal shows it, or (`apt install sqlite3`):
 
 ```bash
-python3 -c "import agent; print(agent.usage('OWNER/REPO'))"   # (runs, usd) today, from /opt/rookery
+sqlite3 /opt/rookery/work/rookery.db "SELECT COUNT(*), SUM(usd) FROM runs WHERE repo = 'OWNER/REPO' AND day = date('now')"   # today
 touch /opt/rookery/PAUSED     # stop every new claude call, all repos; rm it to resume
 ```
 
@@ -359,19 +379,20 @@ touch /opt/rookery/PAUSED     # stop every new claude call, all repos; rm it to 
 
 ```bash
 cd /opt/rookery
-python3 test_agent.py                    # no network, pure asserts
-python3 agent.py OWNER/REPO 12           # plan issue 12 -> posts a comment, sets rookery:awaiting-approval
-python3 agent.py OWNER/REPO 12 approve   # task loop -> push -> draft PR
+export ROOKERY_HOME=/opt/rookery
+umask 002                                    # needed with RUN_AS (§5b); the unit sets it in step 10
+dotnet/Rookery OWNER/REPO 12                 # plan issue 12 -> posts a comment, sets rookery:awaiting-approval
+dotnet/Rookery OWNER/REPO 12 approve         # task loop -> push -> draft PR
 ```
 
-Same `handle()` as the webhook; only the transport differs. If these pass, the agent is
+Same code path as the webhook; only the transport differs. If these pass, the agent is
 deployed and only delivery is left.
 
 ## 10. Listen — server, root
 
-`agent.py` binds `127.0.0.1:8787` by default and stays there: nginx fronts it
+Rookery binds `127.0.0.1:8787` by default and stays there: nginx fronts it
 with TLS. Leave `HOST` unset — `HOST=` (empty) binds all interfaces
-and exposes the plain `http.server` on 8787.
+and exposes plain HTTP on 8787.
 
 Run it under systemd from the start — the unit file and `systemctl` need **root**, the
 process itself runs as `rookery` via `User=`:
@@ -381,10 +402,13 @@ tee /etc/systemd/system/rookery.service >/dev/null <<'EOF'
 [Service]
 User=rookery
 WorkingDirectory=/opt/rookery
-ExecStart=/usr/bin/python3 -u /opt/rookery/agent.py
+ExecStart=/opt/rookery/dotnet/Rookery
 Restart=always
+# RUN_AS shares the worktrees through a group; Rookery refuses to start without this
+UMask=0002
 # an agent process killed for memory fails its own call, not the whole orchestrator
 OOMPolicy=continue
+Environment=ROOKERY_HOME=/opt/rookery
 Environment=PATH=/home/rookery/.local/bin:/usr/local/bin:/usr/bin:/bin
 
 [Install]
@@ -395,22 +419,25 @@ systemctl enable --now rookery
 journalctl -u rookery -n 20 --no-pager     # want: listening on 127.0.0.1:8787 for OWNER/REPO ... UI at https://HOSTNAME/
 ```
 
-Every later change to `agent.py` or `.env` needs both halves — copy it up, then restart,
+Every later change to the code or `.env` needs both halves — copy it up, then restart,
 as **root** (`rookery` is not a sudoer):
 
 ```bash
-scp agent.py web.py root@SERVER_IP:/opt/rookery/                 # your machine
-scp -r agents skills docs root@SERVER_IP:/opt/rookery/           # your machine, when they changed
-scp ui/index.html ui/portal.html ui/docs.html ui/styles.css ui/flow.js root@SERVER_IP:/opt/rookery/ui/   # likewise
-chown -R rookery:rookery /opt/rookery                            # server, root
-systemctl restart rookery                                        # server, root
+dotnet publish server/Rookery -c Release -r linux-x64 --self-contained false -o server/Rookery/bin/publish   # your machine
+scp -r server/Rookery/bin/publish root@SERVER_IP:/opt/rookery/dotnet.new   # your machine
+scp -r agents skills docs prompts root@SERVER_IP:/opt/rookery/           # your machine, when they changed
+scp ui/*.* root@SERVER_IP:/opt/rookery/ui/                               # likewise
+cd /opt/rookery && chmod +x dotnet.new/Rookery                           # server, root, from here on
+chown -R rookery:rookery dotnet.new agents skills docs prompts ui
+rm -rf dotnet.old && mv dotnet dotnet.old && mv dotnet.new dotnet
+systemctl restart rookery                                                # back: swap dotnet.old in again
 ```
 
-Editing the file alone changes nothing — the running process keeps the old code, and
-module-level values like `ME` are read once at startup. (`REPOS` is rebuilt from the
+Copying alone changes nothing — the running process keeps the old code, and `.env` is read
+once at startup. A restart stops the running jobs, so check the portal first. (The repo list is rebuilt from the
 App at every start and kept current by events after that.)
 
-Kill any foreground `python3 agent.py` or `tmux` session first, or the unit dies on
+Kill any foreground `dotnet/Rookery` or `tmux` session first, or the unit dies on
 `Address already in use`. `systemctl is-active rookery` and a `pid=` in
 `ss -lntp | grep 8787` matching `systemctl show -p MainPID rookery` tell the unit apart
 from a leftover manual run — a port probe cannot, both answer identically.
@@ -466,7 +493,7 @@ curl.exe -s -o NUL -w "%{http_code}\n" https://HOSTNAME/healthz             # 20
 | Result | Meaning |
 |---|---|
 | `401` on the POST | **Working.** The HMAC rejected an unsigned body — exactly right. |
-| `502` | nginx is up, the app is not (down, or still in its ~20 s startup `sync()`). |
+| `502` | nginx is up, the app is not (down, or still reading its repos at startup). |
 
 ## 11. Deliver — GitHub
 
@@ -482,7 +509,7 @@ protection does not block GitHub's deliveries.
 Portal: `https://HOSTNAME/` → *Open portal* → *Sign in with GitHub* → back on
 `/portal.html` with your repos listed.
 
-Now label a **fresh** issue `rookery:trigger` — `enqueue()` ignores any issue that already
+Now label a **fresh** issue `rookery:trigger` — Rookery ignores any issue that already
 carries a `rookery:*` phase label, so the issues you exercised by CLI in step 9 will not
 re-fire (see the gotchas). `job: start` in `journalctl -u rookery -f` means the chain is
 live end to end.
@@ -498,7 +525,7 @@ ELF despite the name) that assumes a modern x86-64 baseline. On a VPS whose CPU 
 a generic `qemu64`, it does not fail — it **spins at 100% CPU forever**.
 `claude --version` answers instantly because it exits before JIT warmup, while
 `claude --help` and `claude -p` hang with no output, no network traffic, and no error.
-`sh()` captures stdout, so the symptom is a run parked at
+Rookery captures stdout, so the symptom is a run parked at
 `claude plan — this takes a while...` indefinitely.
 
 Diagnose in ten seconds:
@@ -541,11 +568,11 @@ timeout 90 claude -p 'reply with ok' --output-format json </dev/null
 You comment, GitHub's **Recent Deliveries** shows a green `204`, and nothing happens — no
 reply, no phase flicker, and `journalctl -u rookery | grep 'job:'` shows no `job: continue`.
 
-The 204 means nothing: `do_POST` answers *before* calling `enqueue()`, so that a slow job
+The 204 means nothing: the server answers *before* it reads the event, so that a slow job
 never trips GitHub's 10s delivery timeout. Every authenticated payload reports green
 whether it was acted on or dropped.
 
-`enqueue()` drops an `issue_comment` unless all three hold — check them in this order:
+Rookery drops an `issue_comment` unless all three hold — check them in this order:
 
 ```bash
 journalctl -u rookery --no-pager | grep 'listening on'   # "(bot user: ...)" must be the App's, not you
@@ -560,19 +587,19 @@ makes the agent look alive while every comment is silently lost. **Pull request*
 ticked too: without it `rookery:pr-review` and review requests do nothing, and a closed PR
 never frees its worktree. (A `@rookery-agent` mention on a PR arrives as Issue comment.)
 
-Do not "fix" this by dropping the `ME` check. The bot comments after every planning round;
-without the filter its own comment re-enters `enqueue()` and loops forever, and it can
+Do not "fix" this by dropping the bot-login check (`Config.Me`). The bot comments after every planning round;
+without the filter its own comment comes back as a reply and loops forever, and it can
 approve itself.
 
 ### "I approve it" is not an approval
 
-`APPROVE` is `^\s*(approve|approved|lgtm|go ahead)\b` matched with `.match()`, so the
+The approval regex is `^\s*(approve|approved|lgtm|go ahead)\b`, so the
 comment must **begin** with one of those words. `approve` and `Approve, ship it` work;
 `I approve it` does not, and neither does `approves it` — the `\b` requires the word to
 end there.
 
 It does not fail loudly, which is the confusing part. On `rookery:awaiting-approval` a
-non-matching comment falls through to the `elif` and is fed back as developer feedback —
+non-matching comment is fed back as developer feedback —
 another planning round, another comment, no implementation. It looks like the agent
 ignored you when it actually re-planned.
 
@@ -599,16 +626,10 @@ two machines are contending for one seat — give the bot its own account.
 
 ### Hangs are silent by design
 
-`sh()` has no timeout and inherits stdin, so any prompt or spin blocks forever with
-nothing on screen. Worth changing:
-
-```python
-p = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
-                   encoding="utf-8", timeout=1800, stdin=subprocess.DEVNULL)
-```
-
-A `TimeoutExpired` becomes an issue comment plus `rookery:error` through `handle()`,
-instead of a run that never returns.
+A `claude` call has no timeout, so one that spins blocks its repo's queue with nothing in the
+journal after `this takes a while...`. Its stdin is closed, so a prompt fails at once and never
+waits. Cancel the run in the portal: the process is killed and the issue gets a comment and
+`rookery:error`.
 
 ### Debugging a hang, in order
 
@@ -639,7 +660,7 @@ look — but a geo-block is a fast 403, never a hang.
   `gh issue edit N --repo OWNER/REPO --remove-label rookery:planning`.
 - Re-commenting `approve` after a failure resumes at the first unticked task; everything
   finished before it is already committed.
-- A restart is deaf for the ~20s startup `sync()` takes: a comment in that window gets a
+- A restart is deaf for the few seconds the startup takes: a comment in that window gets a
   `502` in Recent Deliveries and GitHub does not retry it. Hit **Redeliver** — dedupe on
   `X-GitHub-Delivery` only drops ids the server actually received.
 - `hit its daily cap` as the error comment: the repo used `RUN_CAP` claude calls or
