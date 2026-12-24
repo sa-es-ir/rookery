@@ -36,8 +36,10 @@ public static partial class PrReview
         if (!asked && ReviewedAt(c.Repo, c.N, head))   // a note is a new question
         {
             Db.Step(c.Repo, "skipped", ("head", head));
-            GitHub.Gh(c.Repo, ["pr", "comment", $"{c.N}", "--body-file", "-"], input: $"Already reviewed at `{head[..Math.Min(7, head.Length)]}`. "
-                + $"Push a change, or mention @{Config.AgentUser} with a note, to review again.");
+            // on our own draft PR a note is a follow-up
+            var orNote = Webhook.IssueOf(c.Repo, c.N) is null ? $", or mention @{Config.AgentUser} with a note," : "";
+            GitHub.Gh(c.Repo, ["pr", "comment", $"{c.N}", "--body-file", "-"],
+                input: $"Already reviewed at `{head[..Math.Min(7, head.Length)]}`. Push a change{orNote} to review again.");
             return;
         }
         var slot = (Shell.Active[c.Repo].Steered?.Workflow ?? Workflow.BuiltIn).Slots["pr-review"];

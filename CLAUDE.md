@@ -128,6 +128,13 @@ the merge and reverts the worktree. HEAD past `origin/feature/issue-<n>` → `pu
 (implement()'s tail: `after` steps, review, push, the sections as a comment on the open PR);
 else the answer goes on the issue, phase unchanged.
 
+**Follow-up on the PR (`server/` only, `agent.py` still reviews).** A mention with a note on a PR
+by `Me` from `feature/issue-<n>` (`Webhook.IssueOf()`, a lookup only when the payload's author is
+`Me`) is a `continue` job for issue n with `Pr` set; without a note it is a `pr-review`, as on any
+other PR. `Continue()` skips `Approves` and `awaiting-*` when `Pr` is set, so nothing on a PR ever
+approves or re-plans. `Ctx.Pr` sends every `GitHub.Comment()` of the job to the PR (`gh pr comment`);
+phase labels and the run log stay the issue's. A change is told once, by `Publish()`'s sections.
+
 **Named roles are plugin agents, `--agent rk:<name>`.** `planmaker` runs `plan()`,
 `reviewer` runs the review pass, `scope-checker` is a built-in for an `after` check (no slot
 uses it by default); implementation tasks deliberately run as _no_ agent — the
@@ -221,7 +228,8 @@ of any open same-repo PR. Triggers (`enqueue()`, each gated by `may()` = not `ME
 plain machine account with no token on the box; `mention()` ignores quoted lines and code,
 the rest of the comment is the note), the `REVIEW_LABEL` label, or a review request for
 `AGENT_USER`; with `review_prs` on, also `opened` (`auto`, no `may()`: a writer turned it on),
-never on `ME`'s PRs or a fork's. Any other PR comment is ignored, never a `continue` job. `TRIGGER` on a PR or `REVIEW_LABEL`
+never on `ME`'s PRs or a fork's. Any other PR comment is ignored, never a `continue` job (but see
+"Follow-up on the PR"). `TRIGGER` on a PR or `REVIEW_LABEL`
 on an issue is a `wrong-label` job: a `WRONG_LABEL` comment and the label removed (`unlabel()`, REST: Ubuntu's gh 2.45 `gh pr edit` fails on classic Projects),
 no run log, no `claude` call, no `may()`. `review_pr()` 👀s the
 comment, refuses forks and closed PRs, fetches `refs/pull/<n>/head` into a

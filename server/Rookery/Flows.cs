@@ -1,8 +1,9 @@
 namespace Rookery;
 
-/// <summary>One unit of work for a repo's queue. By null: a dry run, the operator's own. Job: whose digest a memory job reads.</summary>
+/// <summary>One unit of work for a repo's queue. By null: a dry run, the operator's own. Job: whose digest a memory job reads.
+/// Pr: the PR of issue N where a follow-up was asked for.</summary>
 public record JobSpec(string Kind, string Repo, int N = 0, string? Title = null, string? Body = null, string? Note = null, long? Comment = null,
-    string? Label = null, bool Requested = false, bool Auto = false, string? By = null, string? Base = null, long Job = 0);
+    string? Label = null, bool Requested = false, bool Auto = false, string? By = null, string? Base = null, long Job = 0, int? Pr = null);
 
 /// <summary>Which flow a job is, and what its failure says.</summary>
 public static class Flows
@@ -45,7 +46,7 @@ public static class Flows
 
     private static void Flow(JobSpec job)
     {
-        var c = Config.Ctx(job.Repo, job.N);
+        var c = Config.Ctx(job.Repo, job.N) with { Pr = job.Pr };
         Shell.Log($"{c.Repo}#{c.N} job: {job.Kind}");
         long? learn = null;
         try
@@ -82,20 +83,21 @@ public static class Flows
             Submit(new("memory", c.Repo, c.N, Job: id));   // on the repo's own queue: two writes of its notes never race
     }
 
-    // A comment on an issue. The phase is read here, when the job runs, not when the comment came in.
+    // A comment on an issue, or a mention on its PR, which only ever asks for a follow-up: never an approval, never a
+    // reply to a plan. The phase is read here, when the job runs, not when the comment came in.
     private static void Continue(Ctx c, JobSpec job)
     {
         var phase = GitHub.LabelsOf(c.Repo, c.N);
         // approving again after an error resumes at the first unticked task; after changes-wanted every box is ticked, so
         // it re-runs the checks and the review
-        if (Texts.Approves(job.Body) && phase.Overlaps(["rookery:awaiting-approval", "rookery:error", "rookery:changes-wanted"]))
+        if (job.Pr is null && Texts.Approves(job.Body) && phase.Overlaps(["rookery:awaiting-approval", "rookery:error", "rookery:changes-wanted"]))
         {
             Db.Begin(c, "implement");
             Steering.Pin(c);
             if (!Refused(c, job, "`approve`"))
                 Implement.Run(c);
         }
-        else if (phase.Overlaps(["rookery:awaiting-input", "rookery:awaiting-approval"]))
+        else if (job.Pr is null && phase.Overlaps(["rookery:awaiting-input", "rookery:awaiting-approval"]))
         {
             Db.Begin(c, "reply");
             Steering.Pin(c);
@@ -109,6 +111,11 @@ public static class Flows
             Steering.Pin(c);
             if (!Refused(c, job, "A follow-up"))
                 FollowUp.Run(c, job.Comment, note);
+        }
+        else if (job.Pr is not null)   // asked by name: never silence
+        {
+            GitHub.Comment(c, $"A follow-up starts only when issue #{c.N} has the label `rookery:done`, `rookery:changes-wanted` or `rookery:error`. "
+                + $"To get a review of this pull request, add `{GitHub.ReviewLabel}`.");
         }
     }
 
@@ -127,7 +134,7 @@ public static class Flows
             .. bug ? [("frame", Bugs.Origin(e))] : Array.Empty<(string, System.Text.Json.Nodes.JsonNode?)>()]);
         var pr = job.Kind == "pr-review";
         var say = e is NoKeyException no && by is null
-            ? Py.Format(pr ? NoKeyPr : NoKeyIssue, ("why", no.Why), ("owner", no.Owner), ("url", Config.PublicUrl))
+            ? Py.Format(pr || c.Pr is not null ? NoKeyPr : NoKeyIssue, ("why", no.Why), ("owner", no.Owner), ("url", Config.PublicUrl))
             : $"Agent error:\n\n```\n{message}\n```";
         try
         {

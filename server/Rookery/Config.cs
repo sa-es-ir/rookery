@@ -18,8 +18,9 @@ public record Defaults(int MaxTasks, int MaxSteps, int ClaudeMdMax, int DiffCap,
     OrderedDictionary<string, string> CheckVerdicts, OrderedDictionary<string, string> Severity, Dictionary<string, int> ReviewCaps,
     string[] SkillKeys, string[] AgentKeys, string[] Models, Slot MemorySlot, OrderedDictionary<string, Provider> Providers);
 
-/// <summary>One issue in one configured repo, threaded through everything.</summary>
-public record Ctx(string Repo, int N, string Path, string Base);
+/// <summary>One issue in one configured repo, threaded through everything. Pr: the job was asked for on that issue's PR, so
+/// GitHub.Comment() answers there.</summary>
+public record Ctx(string Repo, int N, string Path, string Base, int? Pr = null);
 
 /// <summary>.env, the environment, and prompts/. What a test changes is settable.</summary>
 public static class Config

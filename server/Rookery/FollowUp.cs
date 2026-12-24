@@ -4,11 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace Rookery;
 
-/// <summary>A mention on the issue once its draft PR is open: an answer, or a change on feature/issue-&lt;n&gt; that goes
+/// <summary>A mention on the issue once its draft PR is open, or on that PR: an answer, or a change on feature/issue-&lt;n&gt; that goes
 /// through the checks and the review again, as approving again does.</summary>
 public static class FollowUp
 {
     private const string NoPr = "This issue has no open pull request, so there is nothing to follow up on. Open a new issue for further work.";
+    private const string PrClosed = "This pull request is not open, so there is nothing to follow up on. Open a new issue for further work.";
 
     private static readonly string Empty = $"Mention `@{Config.AgentUser}` with what to change or what to answer. For example: "
         + $"`@{Config.AgentUser} pull the latest from the base branch and resolve the conflicts`.";
@@ -61,11 +62,11 @@ public static class FollowUp
             return;
         }
         var branch = $"feature/issue-{c.N}";
-        var seen = GitHub.Gh(c.Repo, ["pr", "view", branch, "--json", "state,url,mergeable,mergeStateStatus"], check: false);
+        var seen = GitHub.Gh(c.Repo, ["pr", "view", c.Pr is { } n ? $"{n}" : branch, "--json", "state,url,mergeable,mergeStateStatus"], check: false);
         var pr = Py.Loads(seen == "" ? "{}" : seen)!;
         if ((string?)pr["state"] != "OPEN")   // merged, closed or never opened; after a merge the worktree is gone too
         {
-            GitHub.Comment(c, NoPr);
+            GitHub.Comment(c, c.Pr is null ? NoPr : PrClosed);
             return;
         }
         var wt = AtHead(c);
@@ -74,12 +75,13 @@ public static class FollowUp
         var (merge, conflicts) = MergeBase(c, wt, pr, note);
         var (dir, plan) = Plan.Dir(c, wt);
         string status, said;
+        var where = c.Pr is null ? "issue" : "pull request";
         try
         {
             (status, said) = Plan.Frozen(dir, () => Claude.Run(c, Py.Format(Prompt,   // no tasks added, so every tick still reduces the open count
                 ("source", $"GitHub issue #{c.N}"), ("handoff", $"its draft pull request\n{pr["url"]} is open"),
-                ("who", "Someone with write access commented on the issue"), ("since", $"origin/{c.Base}"),
-                ("posts", "posts that text on the issue"), ("d", plan), ("base", c.Base), ("note", note), ("merge", merge)),
+                ("who", $"Someone with write access commented on the {where}"), ("since", $"origin/{c.Base}"),
+                ("posts", $"posts that text on the {where}"), ("d", plan), ("base", c.Base), ("note", note), ("merge", merge)),
                 key: "follow-up", perJob: true, wt: wt));
             Hold(status, said, wt, conflicts);
         }

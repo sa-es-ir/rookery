@@ -14,7 +14,7 @@ if (args.Length < 2)
 }
 
 // `Rookery owner/repo 12 [comment...]`: a comment with @AGENT_USER reviews 12 if it is a PR, as that comment on a PR would
-// (minus the 👀: there is no comment id), and on an issue is a follow-up
+// (minus the 👀: there is no comment id), a follow-up on a draft PR of ours or on an issue
 var (repo, n, comment) = (args[0], int.Parse(args[1]), string.Join(' ', args[2..]));
 var queue = new Queue<JobSpec>();
 Flows.Submit = queue.Enqueue;
@@ -22,7 +22,7 @@ Repos.Sync();
 Drain();   // a new clone: Sync() queued its onboarding
 if (Texts.Mention(comment) is { } note && GitHub.Gh(repo, ["pr", "view", $"{n}", "--json", "number"], check: false) != "")
 {
-    Flows.Handle(new("pr-review", repo, n, Note: note));
+    Flows.Handle(note != "" && Webhook.IssueOf(repo, n) is { } home ? new("continue", repo, home, Body: comment, Pr: n) : new("pr-review", repo, n, Note: note));
 }
 else if (args.Length > 2)
 {

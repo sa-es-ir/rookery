@@ -180,6 +180,35 @@ internal static class WebhookTests
             ("bob", "> @rookery-agent look"), ("carol", "@rookery-agent"), (Config.Me, "@rookery-agent") })
             Comment(user, body, pr: Pull);
         Got("a mention, from a writer", new JobSpec("pr-review", "o/r", 9, "Fix", Note: "look hard at the migration", Comment: 5, By: "bob"));
+
+        // on the draft PR of an issue a note is a follow-up of that issue; with no note it is still a review
+        var (author, head) = (Config.Me, "feature/issue-3");
+        GitHub.Token = _ => "ghs_x";
+        GitHub.Api = (_, path, _, _) => path == "/repos/o/r/pulls/9" ? new JsonObject { ["user"] = new JsonObject { ["login"] = author }, ["head"] = new JsonObject { ["ref"] = head } } : throw new IOException(path);
+        string By(string login) => $$"""{{Pull}}, "user": {"login": "{{login}}"}""";
+        foreach (var (user, body) in new[] { ("bob", "@rookery-agent rename x"), ("carol", "@rookery-agent rename x"), ("bob", "rename x"), ("bob", "approve") })
+            Comment(user, body, pr: By(Config.Me));
+        Got("a follow-up", new JobSpec("continue", "o/r", 3, Body: "@rookery-agent rename x", Comment: 5, By: "bob", Pr: 9));
+        var review = new JobSpec("pr-review", "o/r", 9, "Fix", Note: "", Comment: 5, By: "bob");
+        Comment("bob", "@rookery-agent review again", pr: By(Config.Me));
+        Got("no note", review);
+        foreach (var (a, h) in new[] { ("mallory", "feature/issue-3"), (Config.Me, "rookery/config-1"), (Config.Me, "feature/back-issue-3") })
+        {
+            (author, head) = (a, h);
+            Comment("bob", "@rookery-agent rename x", pr: By(a));
+            Got($"{a} {h}: not an issue's PR", review with { Note = "rename x" });
+        }
+
+        // the answer goes where it was asked: `gh issue` cannot resolve a PR number
+        var ghs = new List<string>();
+        GitHub.Gh = (_, args, _, input) =>
+        {
+            ghs.Add($"{string.Join(' ', args)} {input}");
+            return "";
+        };
+        GitHub.Comment(new("o/r", 3, "", "main"), "a");
+        GitHub.Comment(new("o/r", 3, "", "main", 9), "b");
+        Equal(string.Join(", ", ghs), "issue comment 3 --body-file - a, pr comment 9 --body-file - b", "where a comment goes");
         labels = [];
     }
 

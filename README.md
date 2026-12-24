@@ -114,9 +114,9 @@ _why_, not only _what_. Follow the issue's `rookery:*` label to see where it is:
 
 ### 💬 Follow-ups and PR reviews
 
-- **On the issue, once its PR is open:** mention `@rookery-agent` with a note —
+- **On a PR Rookery opened, or on its issue:** mention `@rookery-agent` with a note —
   _"rename the flag"_, _"why this index?"_ — and it updates the PR or answers the question.
-- **On any open PR:** mention `@rookery-agent` (or add the `rookery:pr-review` label, or
+- **On any other open PR:** mention `@rookery-agent` (or add the `rookery:pr-review` label, or
   request a review from it) for one advisory review: a verdict, a findings table and
   details. Steer it with a note — `@rookery-agent check the migration`.
 

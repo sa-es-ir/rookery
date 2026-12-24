@@ -45,6 +45,15 @@ public static partial class Webhook
         }
     }
 
+    /// <summary>The issue whose draft PR this is, null when Rookery did not open it. A companion's PR has none: its issue is
+    /// in the home repo.</summary>
+    public static int? IssueOf(string repo, int n)
+    {
+        var pr = GitHub.Api("GET", $"/repos/{repo}/pulls/{n}", GitHub.Token(repo));
+        return (string?)pr["user"]?["login"] == Config.Me && Branch().Match((string?)pr["head"]?["ref"] ?? "") is { Success: true } m
+            ? int.Parse(m.Groups[1].Value) : null;
+    }
+
     public static void Enqueue(string name, JsonNode p)
     {
         if (name is "installation" or "installation_repositories")
@@ -136,11 +145,14 @@ public static partial class Webhook
     {
         var (issue, body, user, id) = (p["issue"]!, (string?)p["comment"]!["body"], Login(p["comment"]!["user"]), (long?)p["comment"]!["id"]);
         var n = (int)issue["number"]!;
-        // on a PR only a mention means anything: never a `continue` job, phase label or not
+        // on a PR only a mention means anything: a follow-up on the draft PR of an issue, when it says what to do, else a review
         if (issue.AsObject().ContainsKey("pull_request"))
         {
-            if (Texts.Mention(body) is { } note && May(repo, user))
-                Flows.Submit(new("pr-review", repo, n, (string?)issue["title"], By: user, Note: note, Comment: id));
+            if (Texts.Mention(body) is not { } note || !May(repo, user))
+                return;
+            // the payload has the author but not the branch: only a PR of ours costs a lookup
+            Flows.Submit(note != "" && (string?)issue["user"]?["login"] == Config.Me && IssueOf(repo, n) is { } home ? new("continue", repo, home, Body: body, Comment: id, By: user, Pr: n)
+                : new("pr-review", repo, n, (string?)issue["title"], By: user, Note: note, Comment: id));
         }
         // approvals and replies alike: only people who can write to this repo
         else if (user != Config.Me && GitHub.LabelsOf(repo, n).Overlaps(GitHub.Phases) && GitHub.CanWrite(repo, user))

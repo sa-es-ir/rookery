@@ -173,8 +173,11 @@ public static class Implement
         if (verdict != "review-ok")
             wanting.Add("the reviewer");
         var said = (reply != "" ? $"{reply}\n\nUpdated: {url}" : $"Draft PR: {url}") + string.Concat(links.Select(l => $"\nAnd in {l}"));
-        GitHub.Comment(c, wanting.Count == 0 ? said
-            : $"{said}\n\nChanges wanted by {string.Join(", ", wanting)} — see their sections on the PR.");
+        if (c.Pr is null)   // asked on the PR: its sections just went there, the reply first
+        {
+            GitHub.Comment(c, wanting.Count == 0 ? said
+                : $"{said}\n\nChanges wanted by {string.Join(", ", wanting)} — see their sections on the PR.");
+        }
         // the run finished: an advisory verdict is not a failure, so not rookery:error
         GitHub.SetPhase(c, wanting.Count > 0 ? "rookery:changes-wanted" : "rookery:done");
     }

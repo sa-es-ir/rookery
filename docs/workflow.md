@@ -12,8 +12,8 @@ Rookery keeps the state of an issue in its labels. Each issue has one `rookery:*
 | `rookery:awaiting-approval` | The plan is ready. | Read the plan. Comment `approve`, or comment with changes. |
 | `rookery:implementing` | Rookery does the tasks. | Wait. |
 | `rookery:reviewing` | The reviewer reads the full change. | Wait. |
-| `rookery:done` | The draft pull request is open and the review found no problems. | Review the pull request. To ask a question or to ask for a change, mention `@rookery-agent` on the issue. |
-| `rookery:changes-wanted` | The draft pull request is open. The reviewer or a check step wants changes. | Read the findings in the pull request body. Fix the code, mention `@rookery-agent` on the issue with the change, or comment `approve` to do the checks and the review again. |
+| `rookery:done` | The draft pull request is open and the review found no problems. | Review the pull request. To ask a question or to ask for a change, mention `@rookery-agent` on the pull request or on the issue. |
+| `rookery:changes-wanted` | The draft pull request is open. The reviewer or a check step wants changes. | Read the findings in the pull request body. Fix the code, mention `@rookery-agent` on the pull request or on the issue with the change, or comment `approve` to do the checks and the review again. |
 | `rookery:error` | The run stopped because of an error. | Read the last comment. |
 
 Add `rookery:trigger` to an issue only. If you add it to a pull request, Rookery removes it and writes a comment. In the same way, add `rookery:pr-review` to a pull request only. If you add it to an issue, Rookery removes it and writes a comment.
@@ -77,25 +77,25 @@ After the last task, Rookery runs the extra steps of the repository, if there ar
 
 The review is advisory. Rookery pushes the branch and opens the draft pull request for all results. If the reviewer or a check step wants changes, the label is `rookery:changes-wanted` and the findings are in the pull request body. This label does not mean that the run failed.
 
-## Follow-up on the issue
+## Follow-up
 
-When the draft pull request is open, and the label is `rookery:done` or `rookery:changes-wanted`, you can mention `@rookery-agent` in a comment on the issue. The rest of the comment tells Rookery what to do. For example:
+When the draft pull request is open, and the label is `rookery:done` or `rookery:changes-wanted`, you can mention `@rookery-agent` in a comment on the pull request or on the issue. The rest of the comment tells Rookery what to do. For example:
 
 - `@rookery-agent why does the cache use a lock?`
 - `@rookery-agent pull the latest from main and resolve the conflicts`
 
 Rookery adds a 👀 reaction to your comment. Then one agent session reads the comment, the plan and the change.
 
-- If the comment is a question, the agent answers it. Rookery writes the answer on the issue. Rookery does not change the branch. If the agent changes a file, Rookery reverts the change.
-- If the comment asks for a change, the agent makes the change. Rookery commits it, pushes the branch, and does the extra steps and the review again. Rookery writes the result on the pull request and on the issue, and sets `rookery:done` or `rookery:changes-wanted`.
+- If the comment is a question, the agent answers it. Rookery writes the answer where you asked. Rookery does not change the branch. If the agent changes a file, Rookery reverts the change.
+- If the comment asks for a change, the agent makes the change. Rookery commits it, pushes the branch, and does the extra steps and the review again. Rookery writes the result on the pull request, and sets `rookery:done` or `rookery:changes-wanted` on the issue. If you asked on the issue, Rookery also writes the result there.
 
 Rookery merges the base branch into the branch before the agent starts, when the pull request has conflicts, when the pull request is behind the base branch, or when your comment names the base branch. If the merge has conflicts, the agent must resolve all of them. Rookery makes sure that no conflict marker stays in a file before it commits the merge.
 
 Rookery starts from the head of the pull request. If you pushed commits to the branch, Rookery keeps them.
 
-A follow-up does not add tasks to `tasks.md`. Only a person with write, maintain or admin access can start a follow-up. A comment without `@rookery-agent` does nothing. If the issue has no open pull request, Rookery writes a comment that tells you to open a new issue.
+A follow-up does not add tasks to `tasks.md`. Only a person with write, maintain or admin access can start a follow-up. A comment without `@rookery-agent` does nothing. On the pull request, write the comment in the **Conversation** tab. Rookery does not read comments on lines of the diff. On the pull request, `approve` does nothing: write it on the issue. If the issue has no open pull request, Rookery writes a comment that tells you to open a new issue.
 
-If the follow-up fails, Rookery writes the error in a comment and sets `rookery:error`. Rookery does not keep a merge that is not complete. To try again, mention `@rookery-agent` on the issue again. To push a change that a failed follow-up committed, comment `approve`.
+If the follow-up fails, Rookery writes the error where you asked and sets `rookery:error` on the issue. Rookery does not keep a merge that is not complete. To try again, mention `@rookery-agent` again. To push a change that a failed follow-up committed, comment `approve` on the issue.
 
 ## When a run fails
 
@@ -121,7 +121,7 @@ Rookery can review a pull request that it did not write. Ask for the review in o
 
 | Do this on the pull request | Notes |
 | --- | --- |
-| Write a comment that contains `@rookery-agent`. | The rest of the comment goes to the reviewer as your note. For example: `@rookery-agent look at the migration`. |
+| Write a comment that contains `@rookery-agent`. | The rest of the comment goes to the reviewer as your note. For example: `@rookery-agent look at the migration`. On a draft pull request that Rookery opened for an issue, a note starts a [follow-up](#follow-up) and not a review. Write only `@rookery-agent` to get a review there. |
 | Add the label `rookery:pr-review`. | Rookery removes the label when the review is complete. |
 | Request a review from `rookery-agent`. | This works only if `rookery-agent` is a collaborator on the repository. Rookery removes the request when the review is complete. |
 
@@ -150,7 +150,7 @@ The review always has the same shape:
 
 The format is the same for all model providers. Rookery makes the review from data that the reviewer returns, and Rookery limits the length of each part.
 
-To review again, for example after new commits, ask again. If the pull request has no new commits since the last review, Rookery does not review it again. It writes a comment that tells you this. To get a new review of the same commits, mention `@rookery-agent` with a note that tells Rookery what to examine. A note such as "review again" or "please review" is not sufficient, because it does not give new information.
+To review again, for example after new commits, ask again. If the pull request has no new commits since the last review, Rookery does not review it again. It writes a comment that tells you this. To get a new review of the same commits, mention `@rookery-agent` with a note that tells Rookery what to examine. This does not apply to a draft pull request that Rookery opened for an issue: a note there starts a follow-up. A note such as "review again" or "please review" is not sufficient, because it does not give new information.
 
 Rookery gives the reviewer the full diff of the pull request. Lock files are not in it. If the diff is more than 100,000 characters, Rookery gives the reviewer the first files and a list of the other files. The reviewer reads those files itself.
 

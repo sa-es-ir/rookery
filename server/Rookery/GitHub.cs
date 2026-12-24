@@ -45,8 +45,8 @@ public static class GitHub
 
     public static Action<Ctx, string> Comment { get; set; } = (c, body) =>
     {
-        Shell.Log($"#{c.N} commenting ({Py.Len(body)} chars)");
-        Gh(c.Repo, ["issue", "comment", $"{c.N}", "--body-file", "-"], input: body);
+        Shell.Log($"#{c.N} commenting{(c.Pr is null ? "" : $" on PR #{c.Pr}")} ({Py.Len(body)} chars)");
+        Gh(c.Repo, [c.Pr is null ? "issue" : "pr", "comment", $"{c.Pr ?? c.N}", "--body-file", "-"], input: body);
     };
 
     public static Action<Ctx, string> SetPhase { get; set; } = Move;

@@ -158,7 +158,7 @@ internal static class FlowTests
                     return "";
             }
         };
-        GitHub.Comment = (_, body) => Said.Add(body);
+        GitHub.Comment = (c, body) => Said.Add((c.Pr is { } pr ? $"PR {pr}: " : "") + body);
         GitHub.SetPhase = (c, phase) =>
         {
             Phases.Add(phase);
@@ -812,6 +812,41 @@ internal static class FlowTests
         Follow(25, "@rookery-agent is main in?", _ => Calls[^1].Prompt.Contains("It merged cleanly") ? "Main is in now.\nSTATUS: answered" : "no");
         Check(Git(wt, "log", "-1", "--format=%s") == "#25 merge main" && Pushed.Count == 1 && Calls.Count == 2 && Phases[^1] == "rookery:done", "published");
         Check(Statuses("follow-up").StartsWith("ok ok ok failed failed ok"), "a job of its own in the run log: " + Statuses("follow-up"));
+
+        // asked on the PR itself, #30 of issue 26: the same, answered there; the phase stays the issue's
+        wt = Branch(26, old, "other.txt", "MERGEABLE");
+        Prs["o/r 30"] = Prs["o/r feature/issue-26"];
+        void OnPr(string body, Func<string, string>? reply = null)
+        {
+            Reset();
+            answer = (prompt, cwd) => prompt.StartsWith("Review the") ? Reviewed : reply!(cwd);
+            Flows.Handle(new("continue", "o/r", 26, Body: body, Pr: 30, Comment: 8));
+        }
+        OnPr("@rookery-agent why?", _ => "Because.\nSTATUS: answered");
+        Check(Said.SequenceEqual(["PR 30: Because."]) && Phases.Count == 0 && Calls.Single().Prompt.Contains("commented on the pull request:"), "an answer: " + Text(Said));
+        Equal(Apis[0].Path, "/repos/o/r/issues/comments/8/reactions", "👀 on the mention");
+        OnPr("@rookery-agent set it to z", cwd =>
+        {
+            Put("z\n", cwd, "other.txt");
+            return "Set to z.\nSTATUS: changed";
+        });
+        Check(Pushed.Count == 1 && Git(wt, "log", "-1", "--format=%s") == "#26 follow-up: set it to z" && Text(Phases) == "rookery:reviewing | rookery:done", "a change, on issue 26's branch");
+        Check(Said.Count == 0 && Ghs.Single(g => g.Args is ["pr", "comment", ..]).Input!.StartsWith("## 🤖 Follow-up\n\n> set it to z\n\nSet to z."), "told once, on the PR: " + Text(Said));
+        OnPr("@rookery-agent drop the cache", _ => "no\nSTATUS: failed");
+        Check(Said.Single().StartsWith("PR 30: Agent error") && Phases.SequenceEqual(["rookery:error"]), "a failure: " + Text(Said));
+        // never an approval, never a reply to a plan: under any phase
+        foreach (var label in new[] { "rookery:awaiting-approval", "rookery:awaiting-input" })
+        {
+            Phase(label);
+            OnPr("approve\n@rookery-agent");
+            Check(Calls.Count == 0 && Phases.Count == 0 && Said.Single().StartsWith("PR 30: A follow-up starts only when issue #26 has"), $"{label}: {Text(Said)}");
+        }
+        Phase("rookery:changes-wanted");
+        OnPr("approve\n@rookery-agent", _ => "Nothing to do.\nSTATUS: answered");
+        Check(Calls.Count == 1 && Statuses("implement") == "", "a note, not an approval: " + Text(Said));
+        Prs["o/r 30"] = new() { ["state"] = "MERGED" };
+        OnPr("@rookery-agent and now?");
+        Check(Said.Single().StartsWith("PR 30: This pull request is not open") && Calls.Count == 0, "merged since");
     }
 
     // one issue, two repos: the home's labels, comments and session; a branch, commits and a PR in each
