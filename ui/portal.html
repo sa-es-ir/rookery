@@ -396,6 +396,14 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
 .gate p{color:var(--ash);font-weight:300;margin-bottom:32px}
 .gate .fine{font-size:12px;color:var(--fog);margin:20px 0 0}
 .toast{font-family:var(--mono);font-size:12px;letter-spacing:0;color:var(--fog)}
+/* the confirm dialog, ask(): lit from within like the glowing cards, no drop shadow */
+.ask{width:min(460px,calc(100vw - 32px));padding:0;border:0;border-radius:24px;background:var(--panel);
+  box-shadow:var(--inset);color:var(--ash)}
+.ask::backdrop{background:rgba(14,9,24,.78)}
+.ask form{padding:28px 32px;display:flex;flex-direction:column;gap:12px}
+.ask h2{font-size:24px;line-height:1.2;letter-spacing:-.17px;overflow-wrap:anywhere}
+.ask p{font-size:15px;font-weight:300}
+.ask .row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:12px}
 
 /* phones: nothing sits beside a title — the status pill and cancel drop under it, and a
    step's time moves above its text instead of eating a 76px column */
@@ -561,6 +569,22 @@ async function call(path, opts = {}){
   const body = r.status === 204 ? null : await r.json();
   if (!r.ok) throw new Error(body && body.error || r.statusText);
   return body;
+}
+
+/* confirm() in the page's own look: true only for the `yes` button. A native modal <dialog>, so Escape,
+   the focus trap and giving the focus back are the browser's; the safe button has the focus first. */
+function ask(title, lines, yes, no){
+  return new Promise(done => {
+    const d = h('dialog', {class: 'ask', 'aria-labelledby': 'ask-title',
+      // the form fills the box, so the dialog itself is the backdrop. Braces: returning false would cancel the buttons' clicks
+      onclick: e => { if (e.target === d) d.close(); },
+      onclose: () => { d.remove(); done(d.returnValue === 'yes'); }},
+      h('form', {method: 'dialog'}, h('h2', {id: 'ask-title'}, title), lines.map(l => h('p', null, l)),
+        h('div', {class: 'row'}, h('button', {class: 'ghost', value: 'no', autofocus: ''}, no),
+          h('button', {class: 'cta', value: 'yes'}, yes))));
+    document.body.append(d);
+    d.showModal();
+  });
 }
 
 function signedOut(){ $('#app').hidden = true; $('#gate').hidden = false; state.me = null; }
@@ -761,8 +785,13 @@ async function one(){
   const heading = title(r);
   $('#title').textContent = heading;
   document.title = heading + ' · Rookery';
+  // the 4s poll: a run that did not change keeps its DOM, so an open traceback or a text selection stays
+  const box = $('#detail'), now = JSON.stringify(r);
+  if (box.now === now) return;
+  const open = box.run === r.id && box.querySelector('details[open]');   // one traceback a run
+  box.now = now; box.run = r.id;
   const cancel = r.status === 'running' && h('button', {class: 'ghost', onclick: () => stop(r)}, 'Cancel run');
-  $('#detail').replaceChildren(
+  box.replaceChildren(
     h('div', {class: 'head'},
       h('div', null, h('h2', null, title(r)),
         h('div', {class: 'where'}, h('a', {href: issue(r), target: '_blank', rel: 'noopener'}, r.repo + '#' + r.n),
@@ -777,6 +806,7 @@ async function one(){
         h('span', null, 'Claude calls ', h('b', null, String(r.steps.filter(s => s.what === 'claude').length))))),
     r.steps.length ? h('div', {class: 'steps'}, r.steps.map(stepView))
       : h('p', {class: 'empty'}, 'Nothing logged yet.'));
+  if (open) box.querySelector('details').open = true;
 }
 
 /* --- one repo's stats. The GET fetches and reads git log, so it loads on show() and on a window
@@ -1278,7 +1308,8 @@ function notes(repo){
   const box = h('div', {class: 'mem'}, h('p', {class: 'note'}, 'Reading the notes…'));
   call('/api/repos/' + repo + '/memory').then(m => {
     const clear = async () => {
-      if (!confirm('Clear the notes for ' + repo + '?\n\nThe next run starts with none, and Rookery writes new ones from it.')) return;
+      if (!await ask('Clear the notes?', ['Rookery forgets what it learned about ' + repo + '. The next run starts with no notes, and Rookery writes new ones from it.'],
+        'Clear notes', 'Keep them')) return;
       try { await call('/api/repos/' + repo + '/memory', {method: 'DELETE'}); toast('Notes cleared'); box.replaceWith(notes(repo)); }
       catch (e) { toast(e.message); }
     };
@@ -1494,8 +1525,9 @@ function keyCard(o, d){
       ...o.keys.map(k => row(k.id === o.selected, false, pick(k.id),
         [PROV[k.provider] || k.provider, k.label, '…' + k.last4].filter(Boolean).join(' · '),
         'Added by @' + k.by + ', ' + day(k.added),
-        h('button', {class: 'ghost', onclick: () => confirm('Remove the key ' + (k.label || k.provider) + ' …' + k.last4
-          + '?' + (k.id === o.selected ? '\n\nIt is the selected key: runs go back to Rookery\'s default.' : ''))
+        h('button', {class: 'ghost', onclick: async () => await ask('Remove this key?',
+          [(k.label || PROV[k.provider] || k.provider) + ' …' + k.last4,
+            k.id === o.selected && 'It is the selected key: runs go back to Rookery\'s default.'].filter(Boolean), 'Remove key', 'Keep it')
           && send('/api/keys/' + k.id, 'DELETE')}, 'Remove'))),
       row(!sel, !o.fallback, pick(null), 'Rookery\'s default',
         o.fallback ? 'The operator\'s choice: ' + (PROV[o.fallback] || o.fallback) + '.'
@@ -1517,9 +1549,10 @@ function addKey(o, d){
 }
 
 async function stop(r){
-  const after = r.act === 'pr-review' ? 'the pull request gets an error comment. Ask for a review again to rerun it.'
-    : 'the issue gets an error comment and rookery:error. Commenting approve resumes at the first unticked task.';
-  if (!confirm('Cancel run ' + r.id + ' on ' + r.repo + '#' + r.n + '?\n\nThe running claude call is killed, ' + after)) return;
+  const after = r.act === 'pr-review' ? 'The pull request gets an error comment. Ask for a review again to rerun it.'
+    : 'The issue gets an error comment and rookery:error. Commenting approve resumes at the first unticked task.';
+  if (!await ask('Cancel run ' + r.id + '?', [r.repo + '#' + r.n + ' · ' + ACT[r.act], 'The running claude call stops at once. ' + after],
+    'Cancel run', 'Keep running')) return;
   try {
     await call('/api/runs/' + r.id + '/cancel', {method: 'POST'});
     toast('Cancelling run ' + r.id + '…');
