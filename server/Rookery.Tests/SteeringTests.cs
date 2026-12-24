@@ -464,7 +464,7 @@ internal static class SteeringTests
         (Shell.Sh, GitHub.Gh) = (Real, gh);
     }
 
-    // what Pin() runs at job start, into a throwaway dir; the routes around it come with phase 6
+    // what Pin() runs at job start, into a throwaway dir; the routes around it are in WebTests
     private static void WorkflowView()
     {
         string[] sees = ["o/r", "o/front", "o/admin", "o/.rookery", "x/web"];

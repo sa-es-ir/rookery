@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,9 @@ public record Reply(int Status, (string Name, string Value)[] Headers, byte[] Bo
 {
     public static Reply Text(int status, string message) =>
         new(status, [("Content-Type", "text/plain; charset=utf-8")], Encoding.UTF8.GetBytes(message));
+
+    public static Reply Json(int status, JsonNode? value) =>
+        new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store")], Encoding.UTF8.GetBytes(Py.Dumps(value)));
 }
 
 /// <summary>Kestrel, and nothing more: POST / is the webhook, the rest is Web.Route().</summary>
@@ -52,7 +56,10 @@ public static class Server
         var raw = body.ToArray();
         if (request.Method != "POST" || url.Split('?')[0] != "/")
         {
-            await Send(http, Safe(request.Method == "HEAD" ? "GET" : request.Method, url));
+            var (cookies, csrf) = (request.Headers.Cookie.ToString(), request.Headers["X-CSRF-Token"].ToString());
+            // a thread of its own: a page that waits for git or GitHub must not starve the webhook's pool
+            await Send(http, await Task.Factory.StartNew(() => Safe(request.Method == "HEAD" ? "GET" : request.Method, url, cookies, csrf, raw),
+                TaskCreationOptions.LongRunning));
             return;
         }
         if (!Webhook.Signed(raw, request.Headers["X-Hub-Signature-256"].ToString()))
@@ -66,11 +73,11 @@ public static class Server
         _ = Task.Run(() => Webhook.Take(name, delivery, raw));
     }
 
-    private static Reply Safe(string method, string url)
+    private static Reply Safe(string method, string url, string cookies, string csrf, byte[] body)
     {
         try
         {
-            return Web.Route(method, url);
+            return Web.Route(method, url, cookies, csrf, body);
         }
         catch (Exception e)
         {

@@ -30,8 +30,8 @@ public static class Startup
         using (var con = Db.Open())
         {
             dead = con.Rows("UPDATE jobs SET status = 'interrupted', ended = $1 WHERE status = 'running' RETURNING repo, n, act", Db.Now);
-            // once: people signed in before the users table existed, from their live (or unswept) sessions, which last 8 h
-            con.Exec("INSERT OR IGNORE INTO users SELECT login, MIN(expires) - 28800, MAX(expires) - 28800, COUNT(*) FROM sessions GROUP BY login");
+            // once: people signed in before the users table existed, from their live (or unswept) sessions
+            con.Exec("INSERT OR IGNORE INTO users SELECT login, MIN(expires) - $1, MAX(expires) - $1, COUNT(*) FROM sessions GROUP BY login", Auth.Ttl);
         }
         // its phase label outlived it: rookery:implementing takes no `approve`, so the issue would sit there for good.
         // rookery:error does, and resumes at the first unticked task

@@ -68,6 +68,9 @@ public static class Config
     /// <summary>Owners the operator's subscription may run for; unset, the ADMINS logins.</summary>
     public static HashSet<string> Own { get; set; } = [.. Names(Env("OWN") is { Length: > 0 } own ? own : Env("ADMINS")).Select(o => o.ToLowerInvariant())];
 
+    /// <summary>GitHub logins, lower-cased, that may open /admin.html's API.</summary>
+    public static HashSet<string> Admins { get; set; } = [.. Names(Env("ADMINS")).Select(a => a.ToLowerInvariant())];
+
     /// <summary>Serve only these repos of the App's; empty = all.</summary>
     public static HashSet<string> Only { get; set; } = [.. Names(Env("REPOS_ONLY"))];
 

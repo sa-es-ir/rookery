@@ -153,7 +153,7 @@ public static partial class Steering
     /// the portal's only way to change what steers Rookery. The commit is built in a throwaway index, so neither the
     /// clone's checkout nor a worktree is touched, and Steer() runs at it first: a PR that would fail the next job at
     /// start is never opened. The PR's URL.</summary>
-    public static string Propose(string repo, OrderedDictionary<string, string?> files, string by)
+    public static Func<string, OrderedDictionary<string, string?>, string, string> Propose { get; set; } = (repo, files, by) =>
     {
         var (branch, path, dir) = (Config.Repos[repo], Config.CloneDir(repo), ConfigDir(repo));
         if (files.Count == 0 || !files.Keys.All(f => Texts.ConfigFile.IsMatch(f)))
@@ -192,7 +192,7 @@ public static partial class Steering
             input: $"{ConfigWarning}Proposed from the Rookery portal by @{by}. Rookery checked it against `{branch}` the way a job checks at "
                 + "start; it changes nothing until someone merges it.\n\n"
                 + string.Join("\n", files.Select(f => $"- {(f.Value is null ? "deletes" : "sets")} `{dir + f.Key}`")));
-    }
+    };
 
     /// <summary>Runs use on a directory that is gone after it. Under plugins/, which startup clears.</summary>
     public static T InTemp<T>(Func<string, T> use)
