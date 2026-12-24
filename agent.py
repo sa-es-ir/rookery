@@ -110,6 +110,8 @@ PAUSED = HERE / "PAUSED"  # operator switch: while this file exists, no claude c
 # comma-separated owner/name: serve only these of the App's repos. For a local
 # instance next to the server, so the two never work the same repo; unset = all.
 ONLY = {r.strip() for r in os.environ.get("REPOS_ONLY", "").split(",") if r.strip()}
+# the other side of it: never these, because another instance on the same App has them
+SKIP = {r.strip() for r in os.environ.get("REPOS_SKIP", "").split(",") if r.strip()}
 PORT = int(os.environ.get("PORT", "8787"))
 HOST = os.environ.get("HOST", "127.0.0.1")  # "" = all interfaces, for a public webhook
 # where the browser reaches us: the portal's links in comments, GitHub's OAuth callback (web.py)
@@ -2151,7 +2153,7 @@ def sync():
 
 
 def wanted(repo):
-    return not ONLY or repo in ONLY
+    return repo not in SKIP and (not ONLY or repo in ONLY)
 
 
 def onboard(repo, base=None):

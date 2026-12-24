@@ -28,7 +28,8 @@ public static class Repos
         }
     }
 
-    public static bool Wanted(string repo) => Config.Only.Count == 0 || Config.Only.Contains(repo);
+    public static bool Wanted(string repo) =>
+        !Config.Skip.Contains(repo) && (Config.Only.Count == 0 || Config.Only.Contains(repo));
 
     /// <summary>Makes repo live: clones it once, creates the labels, records its base branch.</summary>
     public static void Onboard(string repo, string? into = null)

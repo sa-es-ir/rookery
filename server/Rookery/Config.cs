@@ -74,6 +74,9 @@ public static class Config
     /// <summary>Serve only these repos of the App's; empty = all.</summary>
     public static HashSet<string> Only { get; set; } = [.. Names(Env("REPOS_ONLY"))];
 
+    /// <summary>Never these: another instance on the same App has them.</summary>
+    public static HashSet<string> Skip { get; set; } = [.. Names(Env("REPOS_SKIP"))];
+
     public static string AppId { get; set; } = Env("APP_ID");
 
     /// <summary>Path of the App's private key, a .pem.</summary>

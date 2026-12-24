@@ -7,7 +7,7 @@ if (args is ["child", ..])
     return Child.Run(args[1..]);
 
 // before Config: .env only fills unset keys
-foreach (var (key, value) in new[] { ("ROOKERY_HOME", Assert.Home), ("WEBHOOK_SECRET", "s3cr3t"), ("REPOS_ONLY", ""), ("PROVIDER", "claude"),
+foreach (var (key, value) in new[] { ("ROOKERY_HOME", Assert.Home), ("WEBHOOK_SECRET", "s3cr3t"), ("REPOS_ONLY", ""), ("REPOS_SKIP", ""), ("PROVIDER", "claude"),
     ("OWN", "o, P "), ("AGENT_USER", "rookery-agent"), ("RUN_AS", args is ["run-as", var user] ? user : ""), ("GH_TOKEN", "x"), ("ANTHROPIC_API_KEY", "x"), ("CLIENT_SECRET", "cs") })
     Environment.SetEnvironmentVariable(key, value);
 

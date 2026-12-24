@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import os
 
-os.environ.update(WEBHOOK_SECRET="s3cr3t", REPOS_ONLY="", PROVIDER="claude", OWN="o")  # before import: .env only fills unset keys
+os.environ.update(WEBHOOK_SECRET="s3cr3t", REPOS_ONLY="", REPOS_SKIP="", PROVIDER="claude", OWN="o")  # before import: .env only fills unset keys
 import agent  # noqa: E402
 
 real_sh, real_handle, real_worktree = agent.sh, agent.handle, agent.worktree
@@ -322,7 +322,14 @@ agent.ONLY, seen[:] = {"o/r5"}, []   # REPOS_ONLY: a local instance serves only 
 agent.REPOS.clear()
 agent.sync()
 assert list(agent.REPOS) == ["o/r5"] and [j["repo"] for j in seen] == ["o/r5"]
-agent.ONLY, agent.submit = set(), prior_submit
+agent.ONLY, agent.SKIP, seen[:] = set(), {"o/r5"}, []   # REPOS_SKIP: another instance has these
+agent.REPOS.clear()
+agent.sync()
+agent.enqueue("installation", {"action": "created", "repositories": [{"full_name": "o/r5"}]})
+assert len(agent.REPOS) == 102 and "o/r5" not in agent.REPOS and "o/r5" not in [j["repo"] for j in seen]
+agent.ONLY = {"o/r5"}
+assert not agent.wanted("o/r5"), "in both lists: skipped"
+agent.ONLY, agent.SKIP, agent.submit = set(), set(), prior_submit
 agent.REPOS.clear()
 agent.REPOS.update(saved_repos)
 agent.rmtree(agent.clone_dir("o/r1"))

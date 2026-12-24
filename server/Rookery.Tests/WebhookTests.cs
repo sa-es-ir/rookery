@@ -101,6 +101,13 @@ internal static class WebhookTests
         Config.Only = only;
         Check(!Config.Repos.ContainsKey("p/one"), "REPOS_ONLY");
         Got("REPOS_ONLY");
+        var skip = Config.Skip;
+        Config.Skip = ["p/one"];
+        Send("installation", """{"action": "created", "repositories": [{"full_name": "p/one"}]}""");
+        Config.Only = ["p/one"];
+        Check(!Config.Repos.ContainsKey("p/one") && !Repos.Wanted("p/one"), "REPOS_SKIP, also over REPOS_ONLY");
+        (Config.Only, Config.Skip) = (only, skip);
+        Got("REPOS_SKIP");
     }
 
     private static void PullRequests()
