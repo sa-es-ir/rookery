@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Folders only group files: every type stays in the namespace Rookery, which is how Bugs.Frames() knows our code. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
