@@ -68,6 +68,10 @@ Windows-only test host, in plan.md as a check for the human reviewer.
 
 If something is genuinely ambiguous, ask instead of guessing.
 
+Your comment and plan.md are published. Write about the plan, not where it is
+kept: do not name these two files or their folder in the comment. In all of
+them, give paths from the repo root, never an absolute path on this machine.
+
 Reply with exactly one line `STATUS: questions` or `STATUS: plan-ready`, and
 around it the markdown to post as an issue comment: the questions, or a summary
 of the plan ending with "Reply `approve` to implement."
@@ -200,7 +204,8 @@ in textkit/shout.py, please
 Fold their answers into <ws>/sa-es-ir_rookery-throwaway-2/plans-<n>/plan.md and <ws>/sa-es-ir_rookery-throwaway-2/plans-<n>/tasks.md — those must stand on
 their own, because the implementation sessions will not see this conversation.
 Then reply with one line `STATUS: questions` or `STATUS: plan-ready` plus the
-markdown to post as an issue comment.
+markdown to post as an issue comment. It is about the plan, not where it is
+kept: do not name those files, their folder or any absolute path in it.
 With `questions`, end it with them as `<questions>` JSON, in the shape asked for before.
 
 
@@ -351,6 +356,7 @@ will have of you.
 
 Reply with exactly one line `STATUS: task-done`, `STATUS: task-unverified` or
 `STATUS: failed`, alone on its line, plus one short paragraph on what changed.
+It is published: do not name the plan's files or any absolute path in it.
 
 
 This repo has its own skills: `rk:smoke-check`. Use each one whose description fits this work.
@@ -434,6 +440,7 @@ will have of you.
 
 Reply with exactly one line `STATUS: task-done`, `STATUS: task-unverified` or
 `STATUS: failed`, alone on its line, plus one short paragraph on what changed.
+It is published: do not name the plan's files or any absolute path in it.
 
 
 This repo has its own skills: `rk:smoke-check`. Use each one whose description fits this work.
@@ -509,7 +516,7 @@ short bullet each, with the reason.
 
 Reply with exactly one line `STATUS: step-done` or `STATUS: failed`, plus one
 short paragraph on what changed. It is posted into the pull request body
-under your name.
+under your name: do not name the plan's files or any absolute path in it.
 
 
 This repo has its own skills: `rk:smoke-check`. Use each one whose description fits this work.
@@ -858,7 +865,8 @@ End your reply with the marker on a line of its own, with nothing else on
 that line: `STATUS: answered`, `STATUS: changed` or `STATUS: failed`.
 `answered` means you changed nothing, and the text above the marker is the
 answer. `changed` means you made the change, and the text above the marker is
-one short paragraph on what changed. Rookery posts that text on the issue.
+one short paragraph on what changed. Rookery posts that text on the issue: do not name the plan's
+files or any absolute path in it.
 
 
 This repo has its own skills: `rk:smoke-check`. Use each one whose description fits this work.
@@ -1001,7 +1009,8 @@ End your reply with the marker on a line of its own, with nothing else on
 that line: `STATUS: answered`, `STATUS: changed` or `STATUS: failed`.
 `answered` means you changed nothing, and the text above the marker is the
 answer. `changed` means you made the change, and the text above the marker is
-one short paragraph on what changed. Rookery posts that text on the issue.
+one short paragraph on what changed. Rookery posts that text on the issue: do not name the plan's
+files or any absolute path in it.
 
 
 This repo has its own skills: `rk:smoke-check`. Use each one whose description fits this work.

@@ -18,4 +18,4 @@ short bullet each, with the reason.
 
 Reply with exactly one line `STATUS: step-done` or `STATUS: failed`, plus one
 short paragraph on what changed. It is posted into {report}
-under your name.
+under your name: do not name the plan's files or any absolute path in it.

@@ -436,6 +436,9 @@ token. `GitHub.Auth(repo)` turns it into an `env` for one `gh`/`git` call — `G
   `Steering.Steer()` never leaves the box. Merging stays a human's act on GitHub.
 - **User-written text is never `innerHTML`** in `ui/portal.html` — issue titles and errors
   go in through `textContent` (`h()`).
+- **No path of this box reaches GitHub.** The prompts tell the agent to write about the plan, not where it is
+  kept; `Texts.Public()` enforces it on every `gh` input (`GitHub.Gh`: comments, reviews, PR bodies) and
+  commit subject: worktree files read from the repo root, plan files are their name alone.
 - **The push goes to `https://github.com/<repo>.git`**, not `origin`, so it carries the
   App's token even when the clone's origin is ssh.
 - **Planning writes `Plan.Dir()` and nothing else** (`agent-plans/<n>/`, or nothing in the worktree when the plan is outside), enforced by `Plan.Revert()`

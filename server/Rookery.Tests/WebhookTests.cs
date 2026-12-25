@@ -28,6 +28,7 @@ internal static class WebhookTests
         Installations();
         PullRequests();
         Comments();
+        NoPaths(saved.Gh);
         Deliveries();
         Workers();
         Socket();
@@ -210,6 +211,35 @@ internal static class WebhookTests
         GitHub.Comment(new("o/r", 3, "", "main", 9), "b");
         Equal(string.Join(", ", ghs), "issue comment 3 --body-file - a, pr comment 9 --body-file - b", "where a comment goes");
         labels = [];
+    }
+
+    /// <summary>What GitHub shows names no path of this box, whatever the model wrote.</summary>
+    private static void NoPaths(GhCall gh)
+    {
+        var ws = Path.GetFullPath(Config.WtRoot("o/r"));
+        foreach (var (said, shown) in new[]
+        {
+            ($"Written to `{ws}/plans-4/plan.md`.", "Written to `plan.md`."),
+            ("See `plans-4/tasks.md`, ../plans-4/decisions.md and agent-plans/22/plan.md:3", "See `tasks.md`, decisions.md and plan.md:3"),
+            ($"cd {ws}/issue-47 && cat {ws}/issue-47/src/a.py {ws}/issue-47/agent-plans/47/plan.md", "cd . && cat src/a.py plan.md"),
+            ($"{ws}/back-issue-3/x.cs and {Path.GetFullPath(Config.Workspace)}/rookery.db", "x.cs and …/rookery.db"),
+            ("docs/plans-4/plan.md, agent-plans/22/other.md, https://github.com/o/r/blob/main/agent-plans/1/plan.md",
+                "docs/plans-4/plan.md, agent-plans/22/other.md, https://github.com/o/r/blob/main/agent-plans/1/plan.md"),
+        })
+            Equal(Texts.Public(said), shown, said);
+
+        var (sh, token, sent) = (Shell.Sh, GitHub.Token, "");
+        try
+        {
+            GitHub.Token = _ => "t";
+            Shell.Sh = (_, _, _, _, input, _) => sent = input ?? "";
+            gh("o/r", ["issue", "comment", "4", "--body-file", "-"], true, $"in {ws}/plans-4/plan.md");
+        }
+        finally
+        {
+            (Shell.Sh, GitHub.Token) = (sh, token);
+        }
+        Equal(sent, "in plan.md", "gh's input is scrubbed");
     }
 
     private static void Deliveries()

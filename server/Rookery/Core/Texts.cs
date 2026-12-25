@@ -114,6 +114,18 @@ public static partial class Texts
     /// <summary>Collapsed on GitHub: title is plain text (a summary renders no markdown), body is markdown.</summary>
     public static string Fold(string title, string body) => $"<details><summary>{Py.Escape(title)}</summary>\n\n{body}\n\n</details>";
 
+    /// <summary>text as GitHub may show it: no path of this box. A worktree's file reads from the repo root, a plan's file
+    /// is its name alone, and anything else under the workspace loses the root.</summary>
+    public static string Public(string text)
+    {
+        var box = string.Join(@"[\\/]", Path.GetFullPath(Config.Workspace).TrimEnd('/', '\\').Split('/', '\\').Select(Regex.Escape));
+        var worktree = $@"{box}[\\/][\w.-]+[\\/](?:[\w.-]+-)?(?:issue|pr)-\d+(?![\w-])";
+        text = Regex.Replace(text, $@"{worktree}[\\/]+(?=[\w.])", "");
+        text = Regex.Replace(text, worktree, ".");
+        text = Regex.Replace(text, $@"(?:{box}[\\/][\w.-]+[\\/]|(?<![\w./\\-])(?:\.\.?[\\/])*)(?:plans-\d+|agent-plans[\\/]\d+)[\\/]+(?=(?:plan|tasks|decisions)\.md)", "");
+        return Regex.Replace(text, box, "…");
+    }
+
     [GeneratedRegex(@"^[\s\x1c-\x1f]*(approve|approved|lgtm|go ahead)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Approve { get; }
 
