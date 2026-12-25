@@ -22,15 +22,18 @@ public static partial class Notes
     public static string Digest(long job)
     {
         List<JsonNode> calls;
+        string repo;
         using (var con = Db.Open())
         {
+            repo = con.Rows("SELECT repo FROM jobs WHERE id = $1", job) is [[string of]] ? of : "";
             calls = [.. con.Rows("SELECT detail FROM steps WHERE job = $1 AND what = 'claude' ORDER BY rowid", job)
                 .Select(r => Py.Loads((string)r[0]!)!)];
         }
         var said = new List<string>();
         foreach (var call in calls)
         {
-            var text = (string?)call["sid"] is { } sid ? Transcript(sid) : "";
+            var copilot = (string?)call["harness"] == "copilot";
+            var text = (string?)call["sid"] is not { } sid ? "" : copilot ? Session(repo, sid) : Transcript(sid);
             if (text == "")
             {
                 Shell.Log($"job {job}: no transcript for claude {call["key"]} — skipped");
@@ -38,20 +41,43 @@ public static partial class Notes
             }
             List<string> lines = [$"## {call["key"]} (STATUS: {call["status"]})"];
             var reply = "";
-            foreach (var entry in Py.SplitLines(text).Select(Parse).OfType<JsonObject>())
+            void Used(string? tool, JsonNode? input) =>
+                lines.Add(Py.Head($"- {tool}: {string.Join(' ', Py.Split(What(input as JsonObject ?? [])))}", 200));
+            void Failed(string body) => lines.AddRange(Py.SplitLines(body).Take(5).Select(l => Py.Head($"    ! {l}", 200)));
+            foreach (var entry in Py.SplitLines(text).Select(Copilot.Parse).OfType<JsonObject>())
             {
+                if (copilot)
+                {
+                    var data = entry["data"] as JsonObject ?? [];
+                    var result = Str(data["result"]?["content"]) ?? "";
+                    switch (Str(entry["type"]))
+                    {
+                        case "tool.execution_start":
+                            Used(Str(data["toolName"]), data["arguments"]);
+                            break;
+                        case "tool.execution_complete" when !(data["success"]?.GetValue<bool>() ?? true):
+                            Failed(Str(data["error"]?["message"]) ?? result);
+                            break;
+                        case "tool.execution_complete" when (data["shellExecution"]?["exitCode"]?.GetValue<int>() ?? 0) != 0:   // a failed command is a success there
+                            Failed(result);
+                            break;
+                        case "assistant.message" when Str(data["content"]) is { Length: > 0 } last:
+                            reply = last;
+                            break;
+                    }
+                    continue;
+                }
                 var content = (entry["message"] as JsonObject)?["content"] as JsonArray ?? [];
                 foreach (var x in content.OfType<JsonObject>())
                 {
                     switch (Str(x["type"]))
                     {
                         case "tool_use":
-                            lines.Add(Py.Head($"- {x["name"]}: {string.Join(' ', Py.Split(What(x["input"] as JsonObject ?? [])))}", 200));
+                            Used(Str(x["name"]), x["input"]);
                             break;
                         case "tool_result" when x["is_error"] is JsonValue v && v.GetValueKind() == JsonValueKind.True:
-                            var body = x["content"] is JsonArray parts ? string.Join("\n", parts.OfType<JsonObject>().Select(p => Str(p["text"])))
-                                : x["content"]?.ToString() ?? "";
-                            lines.AddRange(Py.SplitLines(body).Take(5).Select(l => Py.Head($"    ! {l}", 200)));
+                            Failed(x["content"] is JsonArray parts ? string.Join("\n", parts.OfType<JsonObject>().Select(p => Str(p["text"])))
+                                : x["content"]?.ToString() ?? "");
                             break;
                         case "text" when Str(entry["type"]) == "assistant":
                             reply = Str(x["text"]) ?? "";
@@ -144,16 +170,13 @@ public static partial class Notes
         return found is null ? "" : Encoding.UTF8.GetString(File.ReadAllBytes(found));
     }
 
-    private static JsonNode? Parse(string line)
+    // Copilot's log of the same session
+    private static string Session(string repo, string sid)
     {
-        try
-        {
-            return Py.Loads(line);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        var file = Path.Combine(Config.CopilotHome(repo), "session-state", sid, "events.jsonl");
+        if (Config.RunAs != "")
+            return Shell.Sh(["sudo", "-n", "-u", Config.RunAs, "cat", file], check: false);
+        return File.Exists(file) ? Encoding.UTF8.GetString(File.ReadAllBytes(file)) : "";
     }
 
     private static string What(JsonObject input) =>

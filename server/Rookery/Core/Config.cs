@@ -7,9 +7,13 @@ namespace Rookery;
 /// <summary>One stage of the workflow: a slot, an after step (Mode), or the memory call (Model, Args).</summary>
 public record Slot(string? Agent, string[] Skills, string Instructions, string? Mode = null, string? Model = null, string[]? Args = null);
 
-/// <summary>A backend behind the claude CLI. All null: the CLI's own /login.</summary>
+/// <summary>A backend behind the claude CLI. All null: the CLI's own /login. Price is USD per million tokens: input, cache
+/// read, output, and cache write where it is not billed as plain input. CopilotModels and CopilotPrice replace Models and
+/// Price under Copilot, which knows no aliases and reports no USD (claude-haiku-5-5 is at its price above 100K tokens:
+/// never under-counted).</summary>
 public record Provider(string? Url = null, string? Key = null, OrderedDictionary<string, string>? Models = null,
-    OrderedDictionary<string, double[]>? Price = null);
+    OrderedDictionary<string, double[]>? Price = null, OrderedDictionary<string, string>? CopilotModels = null,
+    OrderedDictionary<string, double[]>? CopilotPrice = null);
 
 /// <summary>prompts/defaults.json, shared with the local CLI. The verdict tables' order is best first.</summary>
 public record Defaults(int MaxTasks, int MaxSteps, int ClaudeMdMax, int DiffCap, int SummaryCap, int MemoryCap, int MemoryRewrites,
@@ -109,6 +113,9 @@ public static class Config
     public static string ClaudeHome { get; set; } =
         Env("CLAUDE_CONFIG_DIR") is { Length: > 0 } dir ? dir : Path.Combine(HomeOf(RunAs), ".claude");
 
+    /// <summary>The home of the user the agent runs as.</summary>
+    public static string AgentHome => HomeOf(RunAs);
+
     /// <summary>owner/name our own bugs are filed on (Bugs.Report); the App must be installed there. "" = off.</summary>
     public static string BugRepo { get; set; } = Env("BUG_REPO");
 
@@ -124,6 +131,9 @@ public static class Config
 
     /// <summary>repo's notes: on this box only, never in the target repo.</summary>
     public static string MemoryFile(string repo) => Path.Combine(Workspace, "memory", repo.Replace('/', '_') + ".md");
+
+    /// <summary>repo's COPILOT_HOME: its sessions, never another repo's.</summary>
+    public static string CopilotHome(string repo) => Path.Combine(Path.GetFullPath(Workspace), "copilot", repo.Replace('/', '_'));
 
     /// <summary>Per-issue state, inside the target repo.</summary>
     public static string PlanDir(int n) => $"agent-plans/{n}";

@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Rookery;
 
-/// <summary>Every call to the claude CLI, and what holds it: no MCP, none of the target repo's settings, the deny rules,
-/// the caps, RUN_AS.</summary>
+/// <summary>Every agent call, and what holds it: no MCP, none of the target repo's settings, the deny rules, the caps,
+/// RUN_AS. The claude CLI's command line is here; the other harness's is in Copilot.</summary>
 public static class Claude
 {
     /// <summary>The one re-ask for a reply with no STATUS line.</summary>
@@ -77,8 +77,9 @@ public static class Claude
             rules.Add(MemoryNote + job.Memory);
         if (s.Instructions != "")
             rules.Add($"Instructions for this step (.rookery/workflow.json, from {c.Base}):\n\n{s.Instructions}");
-        if (rules.Count > 0)   // `=`: a value that starts with "-" stays a value
-            cmd.Add("--append-system-prompt=" + SystemPrompt + string.Join("\n\n", rules));
+        var system = rules.Count > 0 ? SystemPrompt + string.Join("\n\n", rules) : "";
+        if (system != "")   // `=`: a value that starts with "-" stays a value
+            cmd.Add("--append-system-prompt=" + system);
         // the agent never publishes: deny rules beat bypassPermissions
         cmd.AddRange(["--disallowed-tools", .. Denied]);
         string? model;
@@ -94,18 +95,17 @@ public static class Claude
             cmd.AddRange(["--model", model]);
         }
         if (Config.RunAs != "")
-        {
-            // sudo resets the env (nothing of .env reaches the agent) and PATH; the umask keeps what the agent writes in a
-            // worktree writable by us, who tick, commit and clean up
-            cmd.InsertRange(0, ["sudo", "-n", "-H", "-u", Config.RunAs, "--", "sh", "-c", "umask 002; export PATH=\"$HOME/.local/bin:$PATH\"; exec \"$@\"", "sh"]);
-        }
+            cmd.InsertRange(0, Shell.AsAgent("exec \"$@\""));
         Db.CheckCaps(c.Repo);
-        Shell.Log($"#{c.N} claude {key}{(resume ? " (resume)" : "")} — this takes a while...");
         // read once: the admin page can switch it mid-call, and the env and the price must agree. Through sudo the env needs
         // the sudoers env_keep line (DEPLOY.md §5b)
         var (provider, keyId, secret) = Providers.For(c.Repo);
         var env = Providers.Env(provider, secret);
+        // a conversation goes on where it started: the other harness has no such session
+        var harness = Config.Defaults.Providers[provider].Key is null ? "claude"
+            : (resume ? Providers.HarnessOf(sid) : null) ?? job?.Harness ?? Providers.Harness(c.Repo, provider);
         wt ??= Worktrees.Worktree(c);
+        Shell.Log($"#{c.N} {harness} {key}{(resume ? " (resume)" : "")} — this takes a while...");
 
         string Call(string session, string input) => Shell.Sh([.. cmd, session, sid], cwd: wt, env: env, input: input, track: c.Repo);
         (string Text, Match Marker) Ask(bool resume, string input, string key)
@@ -113,18 +113,34 @@ public static class Claude
             var (output, text, marker, usd) = ("", "", Match.Empty, 0.0);
             try
             {
-                try
+                if (harness == "copilot")
                 {
-                    output = Call(resume ? "--resume" : "--session-id", input);
+                    // it has no system prompt to add to: what steers goes in front of the task. Args are claude's flags, and
+                    // only the memory call has them, to take its tools away
+                    (output, usd, var error) = Copilot.Call(c, sid, system == "" || input != prompt ? input : $"{system}\n\n---\n\n{input}", wt,
+                        provider, secret, model, s.Agent, job?.Plugin, mates.Select(m => m.Wt), s.Args is null);
+                    if (error != "")
+                    {
+                        output = "";
+                        throw new RookeryException($"copilot failed: {error}");
+                    }
+                    text = output;
                 }
-                catch (RookeryException e) when (!resume && e.Message.Contains("already in use"))
+                else
                 {
-                    // a previous run already created this session (it crashed, or we are being re-run): pick it up
-                    Shell.Log($"#{c.N} session {sid} exists — resuming it");
-                    output = Call("--resume", input);
+                    try
+                    {
+                        output = Call(resume ? "--resume" : "--session-id", input);
+                    }
+                    catch (RookeryException e) when (!resume && e.Message.Contains("already in use"))
+                    {
+                        // a previous run already created this session (it crashed, or we are being re-run): pick it up
+                        Shell.Log($"#{c.N} session {sid} exists — resuming it");
+                        output = Call("--resume", input);
+                    }
+                    usd = Providers.CostOf(output, provider);   // an unpriced model throws here; the run still counts below
+                    text = (string?)Py.Loads(output)!["result"] ?? "";
                 }
-                usd = Providers.CostOf(output, provider);   // an unpriced model throws here; the run still counts below
-                text = (string?)Py.Loads(output)!["result"] ?? "";
                 marker = Texts.Marker.Match(text);
             }
             finally
@@ -133,14 +149,14 @@ public static class Claude
                 Db.Record(c.Repo, usd);
                 // sid: the memory job finds the session's transcript by it; the re-ask is in the same one
                 List<(string, JsonNode?)> detail = [("key", key), ("status", marker.Success ? marker.Groups[1].Value : output != "" ? "no-marker" : "failed"),
-                    ("usd", usd), ("agent", s.Agent), ("skills", new JsonArray([.. s.Skills.Select(k => JsonValue.Create(k))])), ("model", model), ("provider", provider)];
+                    ("usd", usd), ("agent", s.Agent), ("skills", new JsonArray([.. s.Skills.Select(k => JsonValue.Create(k))])), ("model", model), ("provider", provider), ("harness", harness)];
                 if (keyId is not null)
                     detail.Add(("key_id", keyId));
                 if (!key.EndsWith("/status"))
                     detail.Add(("sid", sid));
                 Db.Step(c.Repo, "claude", [.. detail]);
             }
-            Shell.Log($"#{c.N} claude {key} -> {(marker.Success ? marker.Groups[1].Value : "NO STATUS MARKER")}");
+            Shell.Log($"#{c.N} {harness} {key} -> {(marker.Success ? marker.Groups[1].Value : "NO STATUS MARKER")}");
             return (text, marker);
         }
 

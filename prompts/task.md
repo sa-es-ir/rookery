@@ -26,3 +26,4 @@ will have of you.
 
 Reply with exactly one line `STATUS: task-done`, `STATUS: task-unverified` or
 `STATUS: failed`, alone on its line, plus one short paragraph on what changed.
+It is published: do not name the plan's files or any absolute path in it.

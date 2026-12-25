@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 dotnet run --project server/Rookery.Tests                          # the whole test suite (asserts, no framework, no network)
+dotnet run --project server/Rookery.Tests -- copilot               # the real Copilot CLI in a hostile worktree, on a fake model (no key)
 dotnet run --project server/Rookery                                # webhook + portal on 127.0.0.1:$PORT (default 8787)
 npx smee-client --url https://smee.io/<ch> --target http://127.0.0.1:8787/
 dotnet run --project server/Rookery -- owner/repo 12               # dry run: plan issue 12 as if just labelled
@@ -316,10 +317,30 @@ by the `env_keep` line (DEPLOY.md §5b). An unknown `PROVIDER` or a missing key 
 The CLI prices every model as Claude, so `Providers.CostOf()` prices `modelUsage` from the provider's
 `price` table, and a model not in it fails the call. The `base` and `claude` steps log
 `provider`, and `key_id=<id>` on an owner's own key (never the key). `anthropic` is Claude by API key (`CLAUDE_API_KEY`, never `ANTHROPIC_API_KEY`,
-which is popped so it cannot beat the `/login`): no `models`, no `price`, so `total_cost_usd`.
+which is popped so it cannot beat the `/login`): no `models`, no `price`, so `total_cost_usd` (on Copilot, its `copilot_*` tables).
 The subscription runs only the owners in `OWN` (`.env`, unset = `ADMINS`): `Providers.Fallback()` never
 gives `claude` to any other owner, `/api/admin/provider` refuses that override (422), and startup
 logs an old one.
+
+**Harnesses.** `Claude.Run()` is every agent call; which CLI runs it is a second axis next to the
+provider: `claude` (default) or `copilot` (`Agent/Copilot.cs`, the server only, not the CLI in
+`cli/`), on the same keys. `Providers.Harness()` reads the `harness:<owner>` row in `settings`, else
+`harness`; only `/admin.html` sets them (`POST /api/admin/harness`, 422 when `Copilot.Installed()`
+is false). The `claude` provider has no key, so it always runs on `claude`. `Steering.Pin()` fixes it
+for the job (`Job.Harness`), and a resumed call stays where its `sid` last ran
+(`Providers.HarnessOf()`): a session exists in one harness only. The `base` and `claude` steps log
+`harness`. Copilot has no system prompt (what steers goes above the prompt, on stdin), no model
+aliases (`copilot_models`) and no USD (`Copilot.Read()` prices every `session.usage_record` in its
+session log with `copilot_price`, else `price`; an unknown model or no record throws). It reads far
+more from a repo than `claude`, so each of these closes a hole a spike found, and none is optional:
+a `COPILOT_HOME` per repo (`Config.CopilotHome()`), emptied but for the sessions before each call;
+`settings.json` with hooks off, and off every listed skill that is not in the job's plugin; the plugin's
+name random per call (`rk-<hex>`, the prompt's `` `rk: `` rewritten), since a repo's agent file
+named `rk:planmaker` replaced ours; a tool allowlist; the same five deny rules; never `--add-dir`,
+`--trust-folder`, `COPILOT_ALLOW_ALL` or `--enable-memory`. Before a new
+version of the CLI, run the tests' `copilot` mode (`CopilotTests`, and in `run-as.sh` as the two
+users): the real CLI, a repo full of hooks, MCP servers, skills, commands and agent files, and a
+bare call first that shows the traps work.
 
 **Owners' own keys.** A personal account adds keys for `anthropic`, `deepseek` or `glm` on the
 portal's Keys page (`#keys`; `/api/keys*` in `Api.cs`, `Api.CanManage()` = the signed-in login *is*
@@ -415,6 +436,9 @@ token. `GitHub.Auth(repo)` turns it into an `env` for one `gh`/`git` call — `G
   `Steering.Steer()` never leaves the box. Merging stays a human's act on GitHub.
 - **User-written text is never `innerHTML`** in `ui/portal.html` — issue titles and errors
   go in through `textContent` (`h()`).
+- **No path of this box reaches GitHub.** The prompts tell the agent to write about the plan, not where it is
+  kept; `Texts.Public()` enforces it on every `gh` input (`GitHub.Gh`: comments, reviews, PR bodies) and
+  commit subject: worktree files read from the repo root, plan files are their name alone.
 - **The push goes to `https://github.com/<repo>.git`**, not `origin`, so it carries the
   App's token even when the clone's origin is ssh.
 - **Planning writes `Plan.Dir()` and nothing else** (`agent-plans/<n>/`, or nothing in the worktree when the plan is outside), enforced by `Plan.Revert()`
@@ -468,6 +492,6 @@ behaviour there, and both sides must follow. `Shell.Sh()` throws on non-zero; pa
 Phases 1–5 (GitHub App, onboarding
 without a restart, approval and caps per repo, parallel repos, portal/API/run log) are
 built and deployed (https://rookery.run, see [DEPLOY.md](DEPLOY.md)); phase 6 (a second
-harness, e.g. the Codex CLI) is not built.
+harness) is the GitHub Copilot CLI.
 
 For designing UI pages you must use @DESIGN.md file and follow the rules/patterns there.

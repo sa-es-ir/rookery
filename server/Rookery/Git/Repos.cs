@@ -108,6 +108,13 @@ public static class Repos
         RmTree(clone);
         if (File.Exists(Config.MemoryFile(repo)))
             File.Delete(Config.MemoryFile(repo));
+        var sessions = Config.CopilotHome(repo);
+        if (Directory.Exists(sessions))
+        {
+            if (Config.RunAs != "")   // what is in it is that user's
+                Shell.Sh([.. Shell.AsAgent("rm -rf \"$1\"/* \"$1\"/.[!.]*"), sessions]);
+            RmTree(sessions);
+        }
         using var con = Db.Open();
         con.Exec("DELETE FROM settings WHERE key = $1", $"repo:{repo}");
         Shell.Log($"{repo} removed {clone}, its worktrees, its notes and its settings");

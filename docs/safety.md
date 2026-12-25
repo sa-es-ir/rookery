@@ -4,7 +4,7 @@ Rookery runs an AI agent on your code. These rules control what the agent can do
 
 ## The agent does not publish
 
-- The agent cannot run `git push` or `gh`. Rules in the Claude command-line tool block these commands.
+- The agent cannot run `git push` or `gh`. Rules in the command-line tool of the agent (Claude Code or GitHub Copilot CLI) block these commands.
 - Rookery commits each task. The agent does not commit.
 - Rookery pushes the branch. It does not push to the base branch.
 - Rookery opens a draft pull request. It does not merge.
@@ -24,7 +24,7 @@ Rookery also blocks:
 
 - MCP servers. A `.mcp.json` file in the repository does not start a server.
 - Hooks in skills and agents. A skill or agent with keys that are not permitted fails the job.
-- Hooks and settings in the repository. The Claude command-line tool does not load them.
+- Hooks and settings in the repository. The command-line tool of the agent does not load them.
 
 ## The planning step writes only the plan
 
@@ -36,10 +36,10 @@ Each repository has two limits for each UTC day:
 
 | Limit | Default |
 | --- | --- |
-| Claude calls | 30 |
+| Agent calls | 30 |
 | Cost | 20 USD |
 
-Rookery checks the limits before each Claude call. Failed calls also count. When a repository reaches a limit, Rookery writes a comment and sets `rookery:error`. The tasks before that point stay committed. On the next UTC day, comment `approve` to continue.
+Rookery checks the limits before each agent call. Failed calls also count. When a repository reaches a limit, Rookery writes a comment and sets `rookery:error`. The tasks before that point stay committed. On the next UTC day, comment `approve` to continue.
 
 The limits of one repository do not change the limits of other repositories.
 

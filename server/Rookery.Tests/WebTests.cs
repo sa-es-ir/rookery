@@ -363,6 +363,21 @@ internal static class WebTests
         Is(Body(Put("""{"owner": "O", "provider": "claude"}"""))["overrides"], """{"O": "claude"}""", "o is in OWN");
         Put("""{"owner": "O", "provider": null}""");
         Equal(S(Body(Put(Claude))["default"]), "claude", "the default may stay claude");
+        var installed = Copilot.Installed;
+        Reply Run(string data) => Req("POST", "/api/admin/harness", alice, csrf, data);
+        Copilot.Installed = () => false;
+        Status(Run("""{"owner": null, "harness": "copilot"}"""), 422, "not on this box");
+        Copilot.Installed = () => true;
+        Status(Run("""{"owner": null, "harness": "codex"}"""), 422, "unknown");
+        Status(Run("""{"owner": null, "harness": null}"""), 400, "the default is never dropped");
+        Status(Req("POST", "/api/admin/harness", dave, CsrfOf(dave), """{"owner": null, "harness": "copilot"}"""), 404, "the admin only");
+        Run("""{"owner": "acme", "harness": "claude"}""");
+        view = Body(Run("""{"owner": null, "harness": "copilot"}"""));
+        Is(view["harness"], """{"default": "copilot", "copilot": true, "overrides": {"acme": "claude"}}""", "the harness, default and one owner's");
+        Check(Dump(view["overrides"]) == "{}" && Dump(view["owners"]).Contains("\"acme\""), "not a provider, but its owner is shown");
+        Run("""{"owner": "acme", "harness": null}""");
+        Is(Body(Run("""{"owner": null, "harness": "claude"}"""))["harness"], """{"default": "claude", "copilot": true, "overrides": {}}""", "and back");
+        Copilot.Installed = installed;
         foreach (var (name, key) in keys)
             Config.Keys[name] = key;
         Config.Admins = [];

@@ -10,6 +10,7 @@ You can run your own Rookery server with your own GitHub App. This page gives th
 | `git`, with `user.name` and `user.email` set | Rookery makes the commits. |
 | `gh` | Reads issues, writes comments and opens pull requests. |
 | `claude` | Writes the plan and the code. |
+| `copilot` | Optional. GitHub Copilot CLI: the agent can use it in place of `claude`, with an API key. Select it on `/admin.html`. |
 | `openssl` | Signs the token of the GitHub App. |
 
 ## 1. Make a GitHub App
@@ -32,7 +33,7 @@ Make a `.env` file in the root of the repository:
 | `PORT` | The port. The default is 8787. |
 | `RUN_CAP`, `USD_CAP` | Optional. The daily limits. The defaults are 30 and 20. |
 | `REPOS_ONLY` | Optional. Rookery works only on these repositories, for example `owner/a,owner/b`. |
-| `RUN_AS` | Optional, Linux only. Rookery runs Claude as this user. This user cannot read the private key. Step 5b of DEPLOY.md shows the setup. |
+| `RUN_AS` | Optional, Linux only. Rookery runs the agent as this user. This user cannot read the private key. Step 5b of DEPLOY.md shows the setup. |
 
 Set the callback URL of the App to `PUBLIC_URL/auth/callback`. Set the Setup URL to `PUBLIC_URL/auth/login`. Do not select *Request user authorization (OAuth) during installation*. If you select it, sign-in fails.
 
@@ -68,7 +69,7 @@ Install the App on your repositories. Rookery clones each repository and creates
 
 ## Operation
 
-- To stop all new Claude calls, create a file with the name `PAUSED` next to `.env`. Delete the file to continue.
+- To stop all new agent calls, create a file with the name `PAUSED` next to `.env`. Delete the file to continue.
 - The daily usage is in `$WORKSPACE/rookery.db`.
 - A restart marks the running jobs as `interrupted` in the run log.
 - Do not run `gh auth login` on the server. The agent can read a stored login token.

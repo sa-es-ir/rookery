@@ -275,6 +275,18 @@ internal static class InfraTests
         Equal(Env("anthropic"), "ANTHROPIC_BASE_URL=https://api.anthropic.com ANTHROPIC_API_KEY=sk-ant", "Claude by key: its own aliases");
         Equal(Providers.CostOf("""{"total_cost_usd": 0.3, "modelUsage": {"claude-x": {}}}""", "anthropic"), 0.3, "and price");
         Config.Keys["anthropic"] = "";
+
+        // Copilot: we price it all, from its session log, where inputTokens counts the cached ones too
+        static string Used(string model) => """{"type":"session.usage_record","data":{"usage":{"model":"M","inputTokens":3000000,"cacheReadTokens":1000000,"cacheWriteTokens":1000000,"outputTokens":1000000}}}""".Replace("M", model) + "\n";
+        const string Said = """{"type":"assistant.message","data":{"content":"hi"}}""" + "\n" + """{"type":"assistant.message","data":{"content":""}}""" + "\n";
+        void Reads(string model, string name, double want) =>
+            Check(Copilot.Read(Said + Used(model) + "\nexit 0", name) is ("hi", var usd, "") && Math.Abs(usd - want) < 1e-9, $"copilot on {name}");
+        Reads("deepseek-flash", "deepseek", (0.30 * 2) + 0.006 + 1.20);
+        Reads("claude-opus-5-6", "anthropic", 4 + 0.2 + 5 + 20);
+        Check(Copilot.Read(Used("deepseek-flash") + """{"type":"session.error","data":{"message":"bad key"}}""" + "\n\ntail\nexit 1", "deepseek") is ("", > 1.8, "bad key"), "a failed call costs too");
+        Equal(Copilot.Read("sh: copilot: not found\nexit 127", "deepseek").Error, "sh: copilot: not found", "why it never ran");
+        Throws(() => Copilot.Read(Said + "\nexit 0", "deepseek"), "reported no tokens", "no cost is never a guess");
+        Throws(() => Copilot.Read(Used("gpt-x") + "\nexit 0", "deepseek"), "gpt-x", "nor an unpriced model");
     }
 
     private static void Put(string key, string? value)
@@ -310,6 +322,15 @@ internal static class InfraTests
         Put("provider:acme", "deepseek");
         Equal(Providers.For("acme/r"), ("deepseek", null, null), "an override is the operator's explicit choice");
         Put("provider:acme", null);
+
+        // the harness: an owner's override, else the default, else claude; the subscription is always claude's
+        Equal(Providers.Harness("acme/r", "glm"), "claude", "nobody switched");
+        Put("harness", "copilot");
+        Check(Providers.Harness("acme/r", "glm") == "copilot" && Providers.Harness("o/r", "claude") == "claude", "the default, but for the subscription");
+        Put("harness:acme", "claude");
+        Check(Providers.Harness("acme/r", "glm") == "claude" && Providers.Harness("o/r", "glm") == "copilot", "one owner's override");
+        Put("harness:acme", null);
+        Put("harness", null);
     }
 
     // sealed with KEY_SECRET (openssl + HMAC), and the selected one beats any override

@@ -26,6 +26,9 @@ public class Job(long id)
     /// <summary>What steers this job's agents, pinned once at its start.</summary>
     public Steered? Steered { get; set; }
 
+    /// <summary>The harness its calls run on, pinned with Steered: a switch applies from the next job.</summary>
+    public string? Harness { get; set; }
+
     /// <summary>The repo's notes, as every call in this job reads them.</summary>
     public string Memory { get; set; } = "";
 }
@@ -63,6 +66,16 @@ public static class Shell
     }
 
     public static RookeryException Cancelled(string by) => new($"Cancelled from the Rookery UI by @{by}.");
+
+    /// <summary>The argv in front of a sh script's own arguments, to run it as the agent's user. sudo resets the env (nothing
+    /// of .env reaches the agent) and PATH; the umask keeps what the agent writes in a worktree writable by us, who tick,
+    /// commit and clean up.</summary>
+    public static string[] AsAgent(string script)
+    {
+        script = script.ReplaceLineEndings("\n");   // built on Windows, run on Linux
+        return Config.RunAs == "" ? ["sh", "-c", script, "sh"]
+            : ["sudo", "-n", "-H", "-u", Config.RunAs, "--", "sh", "-c", "umask 002; export PATH=\"$HOME/.local/bin:$PATH\"; " + script, "sh"];
+    }
 
     /// <summary>What we check out must stay writable by RUN_AS's group. .NET cannot set a umask, so the unit does.</summary>
     public static void CheckUmask()

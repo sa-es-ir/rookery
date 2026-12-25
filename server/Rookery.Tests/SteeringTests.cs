@@ -33,6 +33,7 @@ internal static class SteeringTests
         up = Remote("o/r", new() { ["app.txt"] = "x\n" });
         c = new("o/r", 3, Config.CloneDir("o/r"), "main");
         Pinned();
+        OnCopilot();
         Notes();
         AgentsMd();
         Slots();
@@ -238,8 +239,83 @@ internal static class SteeringTests
             return (job.Plugin!, job.Id);
         });
         Check(!Directory.Exists(plugin), "the plugin dir is gone after the job");
-        Equal(Py.Dumps(Logged(id, "base")), $$"""{"branch": "main", "sha": "{{Git(up, "rev-parse", "HEAD")}}", "provider": "claude", "guide": "CLAUDE.md", "skills": ["verify"], "sources": {"verify": ".claude/skills"}, "agents": []}""", "the base step");
+        Equal(Py.Dumps(Logged(id, "base")), $$"""{"branch": "main", "sha": "{{Git(up, "rev-parse", "HEAD")}}", "provider": "claude", "harness": "claude", "guide": "CLAUDE.md", "skills": ["verify"], "sources": {"verify": ".claude/skills"}, "agents": []}""", "the base step");
         Throws<NoKeyException>(() => InJob(new("acme/r", 1, "nowhere", "main"), _ => 0), "", "an owner with nothing to run on fails before any fetch");
+    }
+
+    // the same calls through Copilot: the key only in the env, no plugin name a repo could guess, no skill that is not ours
+    private static void OnCopilot()
+    {
+        var key = Config.Keys["deepseek"];
+        Config.Keys["deepseek"] = "sk-cop";
+        Setting("provider:o", "deepseek");
+        Setting("harness", "copilot");
+        Queue<string> replies = new();
+        List<string[]> lists = [];
+        void Answer(params string[] said)
+        {
+            Fake(() => "");
+            lists.Clear();
+            var sh = Shell.Sh;
+            Shell.Sh = (args, cwd, check, env, input, track) =>
+            {
+                if (args.Length > 2 && args[2].Contains("copilot skill list"))
+                {
+                    lists.Add(args);
+                    return """[{"name": "Verify"}, {"name": "evil"}, {"name": "pr-stack"}]""";
+                }
+                if (!args.Contains("copilot"))
+                    return sh(args, cwd, check, env, input, track);
+                Argv.Add(args);
+                Prompts.Add(input!);
+                Envs.Add(env);
+                return replies.Dequeue();
+            };
+            foreach (var text in said)
+            {
+                replies.Enqueue(new JsonObject { ["type"] = "assistant.message", ["data"] = new JsonObject { ["content"] = text } }.ToJsonString()
+                    + "\n" + """{"type":"session.usage_record","data":{"usage":{"model":"deepseek-flash","inputTokens":1000000,"outputTokens":0}}}""" + "\n\nexit 0");
+            }
+        }
+        var slot = Config.Defaults.Workflow["plan"];
+        InJob(c, job =>
+        {
+            Equal(job.Harness, "copilot", "pinned for the job");
+            Setting("harness", null);   // a switch now is the next job's
+            Answer("STATUS: plan-ready", "no marker", "STATUS: plan-ready");
+            Claude.Run(c, "use `rk:verify`", "plan", step: slot, wt: Temp);
+            var (argv, name) = (Argv[0], S(Py.Loads(Py.ReadText(Path.Combine(job.Plugin!, ".claude-plugin", "plugin.json")))!["name"]));
+            Check(name.StartsWith("rk-") && name.Length == 19 && After(argv, "--agent") == $"{name}:planmaker", "a role under a name of this call's");
+            Check(Before(Prompts[0], "Use tabs.", "\n\n---\n\n", $"use `{name}:verify`"), "what steers goes first, and names the skill as it is called now");
+            Equal(Py.Dumps(Py.Loads(argv[5])!["disabledSkills"]), """["evil", "pr-stack"]""", "every other skill is off");
+            Check(Py.Dumps(Py.Loads(argv[5])!["disableAllHooks"]) == "true" && !argv[5].Contains(@"\\") && argv[4] == lists[0][4] && lists[0][6] == Path.GetFullPath(Temp), "settings that parse, in the repo's own home");
+            Check(!argv.Any(a => a.Contains("sk-cop") || a.StartsWith("--add-dir")) && argv.Contains("--deny-tool=shell(git push:*)"), "no key in argv, nothing trusted, no push");
+            Equal(string.Join(' ', Envs[0]!.Select(e => $"{e.Key}={e.Value}")), "COPILOT_PROVIDER_TYPE=anthropic COPILOT_PROVIDER_BASE_URL=https://api.deepseek.com/anthropic "
+                + "COPILOT_PROVIDER_API_KEY=sk-cop COPILOT_MODEL=deepseek-v4-pro", "the env");
+            var step = Logged(job.Id, "claude");
+            Check(S(step["harness"]) == "copilot" && step["usd"]!.GetValue<double>() == 0.3, "logged with our price");
+            Claude.Run(c, "p", "plan", resume: true, step: slot, wt: Temp);
+            Check(Prompts[2] == Claude.NoMarker && After(Argv[2], "--session-id") == After(argv, "--session-id"), "the re-ask is bare, in the same session");
+            Check(After(Argv[1], "--agent") != After(argv, "--agent"), "and the name is new every call");
+            return 0;
+        });
+        InJob(c, job =>
+        {
+            Check(job.Harness == "claude", "the next job has the switch");
+            Answer("STATUS: plan-ready");
+            Claude.Run(c, "p", "plan", resume: true, step: slot, wt: Temp);
+            Check(Argv.Single().Contains("copilot"), "a conversation goes on where it started");
+            Answer();
+            Shell.Sh = Failing(Shell.Sh);
+            Throws(() => Claude.Run(c, "p", "plan", resume: true, step: slot, wt: Temp), "copilot failed: no such model", "a failed call says why");
+            return 0;
+        });
+        Setting("provider:o", null);
+        Config.Keys["deepseek"] = key;
+        Shell.Sh = Real;
+
+        static ShCall Failing(ShCall sh) => (args, cwd, check, env, input, track) => args.Contains("copilot")
+            ? """{"type":"session.error","data":{"message":"no such model"}}""" + "\n\nexit 1" : sh(args, cwd, check, env, input, track);
     }
 
     private static (string System, JsonNode Base) StepRule() => InJob(c, job =>

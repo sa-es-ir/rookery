@@ -37,6 +37,7 @@ select{background:var(--shell);color:var(--ash);border:1px solid var(--smoke);bo
 .status{font-size:13px;color:var(--fog);min-height:20px}
 .status.err{color:#ffb3a5}
 .none{color:var(--fog);font-weight:300}
+td .none.note{display:block;font-size:12px;margin-top:4px}
 .trace{font:400 12px var(--mono);white-space:pre-wrap;color:var(--fog);max-width:80ch;margin-top:8px}
 summary{cursor:pointer}
 .gone{padding:120px 0;text-align:center;color:var(--fog);font-size:18px;font-weight:300}
@@ -51,7 +52,7 @@ summary{cursor:pointer}
       <p class="eyebrow">Operator</p>
       <h1>Admin</h1>
     </div>
-    <p class="intro">The provider runs every <code class="mono">claude</code> call for an owner's repos. A change applies from the next call, also in a running job.</p>
+    <p class="intro">The provider is whose models an owner's repos run on, and applies from the next call, also in a running job. The harness is the agent CLI that runs them, and applies from the next job.</p>
     <p class="status" id="status" role="status"></p>
     <section class="card">
       <h2>Default provider</h2>
@@ -59,9 +60,14 @@ summary{cursor:pointer}
       <div class="radios" id="default"></div>
     </section>
     <section class="card">
+      <h2>Default harness</h2>
+      <p class="sub">For every owner without an override, on the same provider and keys. The <code class="mono">claude</code> provider is the Claude subscription, which always runs on Claude Code.</p>
+      <div class="radios" id="harness"></div>
+    </section>
+    <section class="card">
       <h2>Owners</h2>
       <p class="sub">The accounts and orgs the App is installed on. An owner's own selected key beats the override; an owner outside <code class="mono">OWN</code> with neither gets no runs.</p>
-      <div class="table"><table><thead><tr><th>Owner</th><th>Repos</th><th>Own key</th><th>Provider</th></tr></thead>
+      <div class="table"><table><thead><tr><th>Owner</th><th>Repos</th><th>Own key</th><th>Provider</th><th>Harness</th></tr></thead>
         <tbody id="owners"></tbody></table></div>
     </section>
     <section class="card">
@@ -99,16 +105,18 @@ function h(tag, attrs, ...kids){
 const when = t => t ? new Date(t * 1000).toLocaleString() : '—';
 function say(msg, err){ $('#status').textContent = msg; $('#status').className = 'status' + (err ? ' err' : ''); }
 
-async function save(owner, provider){
+const HARNESS = {claude: 'Claude Code', copilot: 'GitHub Copilot CLI'};
+
+async function save(what, owner, value){
   say('Saving…');
   try {
-    const r = await fetch('/api/admin/provider', {method: 'POST', credentials: 'same-origin',
-      headers: {'X-CSRF-Token': csrf, 'Content-Type': 'application/json'}, body: JSON.stringify({owner, provider})});
+    const r = await fetch('/api/admin/' + what, {method: 'POST', credentials: 'same-origin',
+      headers: {'X-CSRF-Token': csrf, 'Content-Type': 'application/json'}, body: JSON.stringify({owner, [what]: value})});
     const body = await r.json();
     if (!r.ok) throw new Error(body.error || r.statusText);
     data = body;
     const own = data.owners.find(o => o.owner === owner)?.own;
-    say(`Saved: ${owner || 'default'} → ${provider || (own ? 'default (' + data.default + ')' : 'override removed: runs only on its own key')}`);
+    say(`Saved: ${owner || 'default'} → ${what === 'harness' ? HARNESS[value || data.harness.default] + (value ? '' : ' (default)') : value || (own ? 'default (' + data.default + ')' : 'override removed: runs only on its own key')}`);
   } catch (e) { say(e.message, true); }
   render();
 }
@@ -117,18 +125,28 @@ function render(){
   const d = data, mine = o => d.overrides[o];
   $('#default').replaceChildren(...d.providers.map(p => h('label', null,
     h('input', {type: 'radio', name: 'default', checked: p.name === d.default, disabled: !p.ready,
-                onchange: () => save(null, p.name)}),
+                onchange: () => save('provider', null, p.name)}),
     p.name, p.ready ? null : h('small', null, `needs ${p.key}`))));
+  const off = k => k === 'copilot' && !d.harness.copilot;   // the CLI is not on the box
+  $('#harness').replaceChildren(...Object.entries(HARNESS).map(([k, name]) => h('label', null,
+    h('input', {type: 'radio', name: 'harness', checked: k === d.harness.default, disabled: off(k), onchange: () => save('harness', null, k)}),
+    name, off(k) ? h('small', null, 'not installed') : null)));
+  const runner = o => h('select', {'aria-label': `Harness for ${o}`, onchange: e => save('harness', o, e.target.value || null)},
+    h('option', {value: '', selected: !d.harness.overrides[o]}, `Default (${HARNESS[d.harness.default]})`),
+    Object.entries(HARNESS).map(([k, name]) => h('option', {value: k, selected: d.harness.overrides[o] === k, disabled: off(k)},
+      off(k) ? `${name} (not installed)` : name)));
+  const subscribed = o => (o.key || mine(o.owner) || (o.own ? d.default : '')) === 'claude';
   // the subscription (claude) runs only the owners in OWN
   const why = (p, own) => !p.ready ? `needs ${p.key}` : p.name === 'claude' && !own ? 'not in OWN' : '';
-  const pick = (o, own) => h('select', {'aria-label': `Provider for ${o}`, onchange: e => save(o, e.target.value || null)},
+  const pick = (o, own) => h('select', {'aria-label': `Provider for ${o}`, onchange: e => save('provider', o, e.target.value || null)},
     h('option', {value: '', selected: !mine(o)}, own ? `Default (${d.default})` : 'None: needs an own key'),
     d.providers.map(p => h('option', {value: p.name, selected: mine(o) === p.name, disabled: !!why(p, own) && mine(o) !== p.name},
       why(p, own) ? `${p.name} (${why(p, own)})` : p.name)));
   $('#owners').replaceChildren(...(d.owners.length ? d.owners.map(o => h('tr', null,
     h('td', null, h('span', {class: 'mono'}, o.owner)), h('td', {class: 'num'}, String(o.repos)),
-    h('td', null, o.key ? h('span', {class: 'lbl ok'}, o.key) : h('span', {class: 'none'}, '—')), h('td', null, pick(o.owner, o.own))))
-    : [h('tr', null, h('td', {colspan: 4, class: 'none'}, 'No owners yet.'))]));
+    h('td', null, o.key ? h('span', {class: 'lbl ok'}, o.key) : h('span', {class: 'none'}, '—')), h('td', null, pick(o.owner, o.own)),
+    h('td', null, runner(o.owner), subscribed(o) ? h('span', {class: 'none note'}, 'Subscription: runs on Claude Code') : null)))
+    : [h('tr', null, h('td', {colspan: 5, class: 'none'}, 'No owners yet.'))]));
   $('#failures').replaceChildren(...(d.failures.length ? d.failures.map(f => h('tr', null,
     h('td', {class: 'num'}, '#' + f.job), h('td', null, when(f.at)), h('td', null, h('span', {class: 'mono'}, f.repo)),
     h('td', null, f.act), h('td', null, h('span', {class: 'mono'}, f.type || '?')), h('td', null, h('details', null, h('summary', {class: 'mono'}, f.frame), h('pre', {class: 'trace'}, (f.message || '') + '\n\n' + (f.trace || ''))))))

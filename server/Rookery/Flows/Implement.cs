@@ -68,6 +68,7 @@ public static class Implement
     public static List<(string Repo, string Sha)> CommitAll(Ctx c, string wt, string subject, bool empty = false, bool merge = false,
         params (string Key, JsonNode? Value)[] detail)
     {
+        subject = Texts.Public(subject);   // a task's text can name a path, and commits are pushed
         var made = new List<(string Repo, string Wt)>();
         foreach (var (mate, mateWt) in Worktrees.MateWts(c))
         {

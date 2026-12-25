@@ -9,7 +9,7 @@ You add one label to an issue. Rookery reads the issue and writes a plan. You ap
 1. You add the `rookery:trigger` label to an issue.
 2. Rookery writes a plan and a task list. If it needs information, it asks a question in a comment.
 3. You answer the questions. Then you comment `approve`.
-4. Rookery does each task in a new Claude session and commits each task.
+4. Rookery does each task in a new agent session and commits each task.
 5. A reviewer agent reads the full change.
 6. Rookery pushes the branch and opens a draft pull request.
 

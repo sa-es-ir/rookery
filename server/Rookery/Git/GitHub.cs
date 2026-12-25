@@ -33,8 +33,9 @@ public static class GitHub
 
     public static ApiCall Api { get; set; } = Request;
 
+    /// <summary>Every comment, review and PR body is its input: the one place this box's paths are taken out.</summary>
     public static GhCall Gh { get; set; } = (repo, args, check, input) =>
-        Shell.Sh(["gh", .. args, "--repo", repo], check: check, env: Auth(repo), input: input);
+        Shell.Sh(["gh", .. args, "--repo", repo], check: check, env: Auth(repo), input: input is null ? null : Texts.Public(input));
 
     public static Func<string, string> Token { get; set; } = Mint;
 

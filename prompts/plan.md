@@ -18,6 +18,10 @@ Windows-only test host, in plan.md as a check for the human reviewer.
 
 If something is genuinely ambiguous, ask instead of guessing.
 
+Your comment and plan.md are published. Write about the plan, not where it is
+kept: do not name these two files or their folder in the comment. In all of
+them, give paths from the repo root, never an absolute path on this machine.
+
 Reply with exactly one line `STATUS: questions` or `STATUS: plan-ready`, and
 around it the markdown to post as an issue comment: the questions, or a summary
 of the plan ending with "Reply `approve` to implement."

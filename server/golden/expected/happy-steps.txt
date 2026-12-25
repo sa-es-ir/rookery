@@ -5,6 +5,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -29,6 +30,7 @@ claude {
   "skills": [],
   "model": "opus",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-1>"
 }
 phase {
@@ -43,6 +45,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-2>"
 }
 remembered {
@@ -60,6 +63,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -85,6 +89,7 @@ claude {
   "skills": [],
   "model": "opus",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-1>"
 }
 phase {
@@ -99,6 +104,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-3>"
 }
 
@@ -111,6 +117,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -141,6 +148,7 @@ claude {
   "skills": [],
   "model": "sonnet",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-4>"
 }
 tick {
@@ -164,6 +172,7 @@ claude {
   "skills": [],
   "model": "sonnet",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-5>"
 }
 tick {
@@ -186,6 +195,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-6>"
 }
 commit {
@@ -204,6 +214,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-7>"
 }
 reverted {
@@ -223,6 +234,7 @@ claude {
   "skills": [],
   "model": "opus",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-8>"
 }
 push {
@@ -243,6 +255,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-9>"
 }
 remembered {
@@ -260,6 +273,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -282,6 +296,7 @@ claude {
   "skills": [],
   "model": "sonnet",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-10>"
 }
 reverted {
@@ -298,6 +313,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-11>"
 }
 
@@ -310,6 +326,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -332,6 +349,7 @@ claude {
   "skills": [],
   "model": "sonnet",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-12>"
 }
 commit {
@@ -349,6 +367,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-13>"
 }
 reverted {
@@ -368,6 +387,7 @@ claude {
   "skills": [],
   "model": "opus",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-14>"
 }
 push {
@@ -388,6 +408,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-15>"
 }
 
@@ -400,6 +421,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"
@@ -422,6 +444,7 @@ claude {
   "skills": [],
   "model": "opus",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-16>"
 }
 posted {
@@ -437,6 +460,7 @@ claude {
   "skills": [],
   "model": "haiku",
   "provider": "claude",
+  "harness": "claude",
   "sid": "<session-17>"
 }
 
@@ -449,6 +473,7 @@ base {
   "branch": "main",
   "sha": "<sha>",
   "provider": "claude",
+  "harness": "claude",
   "guide": "CLAUDE.md",
   "skills": [
     "smoke-check"

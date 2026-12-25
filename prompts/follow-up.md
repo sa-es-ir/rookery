@@ -25,4 +25,5 @@ End your reply with the marker on a line of its own, with nothing else on
 that line: `STATUS: answered`, `STATUS: changed` or `STATUS: failed`.
 `answered` means you changed nothing, and the text above the marker is the
 answer. `changed` means you made the change, and the text above the marker is
-one short paragraph on what changed. Rookery {posts}.
+one short paragraph on what changed. Rookery {posts}: do not name the plan's
+files or any absolute path in it.
