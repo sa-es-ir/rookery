@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 dotnet run --project server/Rookery.Tests                          # the whole test suite (asserts, no framework, no network)
+dotnet run --project server/Rookery.Tests -- copilot               # the real Copilot CLI in a hostile worktree, on a fake model (no key)
 dotnet run --project server/Rookery                                # webhook + portal on 127.0.0.1:$PORT (default 8787)
 npx smee-client --url https://smee.io/<ch> --target http://127.0.0.1:8787/
 dotnet run --project server/Rookery -- owner/repo 12               # dry run: plan issue 12 as if just labelled
@@ -336,8 +337,10 @@ a `COPILOT_HOME` per repo (`Config.CopilotHome()`), emptied but for the sessions
 `settings.json` with hooks off, and off every listed skill that is not in the job's plugin; the plugin's
 name random per call (`rk-<hex>`, the prompt's `` `rk: `` rewritten), since a repo's agent file
 named `rk:planmaker` replaced ours; a tool allowlist; the same five deny rules; never `--add-dir`,
-`--trust-folder`, `COPILOT_ALLOW_ALL` or `--enable-memory`. A new version of the CLI means testing
-again that a repo's hooks, MCP servers, skills, commands and agent files do nothing.
+`--trust-folder`, `COPILOT_ALLOW_ALL` or `--enable-memory`. Before a new
+version of the CLI, run the tests' `copilot` mode (`CopilotTests`, and in `run-as.sh` as the two
+users): the real CLI, a repo full of hooks, MCP servers, skills, commands and agent files, and a
+bare call first that shows the traps work.
 
 **Owners' own keys.** A personal account adds keys for `anthropic`, `deepseek` or `glm` on the
 portal's Keys page (`#keys`; `/api/keys*` in `Api.cs`, `Api.CanManage()` = the signed-in login *is*

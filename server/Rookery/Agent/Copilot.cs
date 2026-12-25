@@ -83,8 +83,8 @@ public static class Copilot
         // no --add-dir: it trusts what it adds. No --trust-folder and no -p; the prompt goes on stdin, as for claude
         List<string> cmd = ["copilot", "--output-format", "json", "--stream", "off", "--allow-all-tools", "--allow-all-paths", "--allow-all-urls",
             "--disable-builtin-mcps", "--no-custom-instructions", "--no-ask-user", "--no-auto-update", "--no-remote-export", "--disable-client-telemetry",
-            "--secret-env-vars=COPILOT_PROVIDER_API_KEY", $"--available-tools={(tools ? Tools : "")}", .. Denied.Select(d => $"--deny-tool={d}"),
-            "--session-id", sid];   // resumes it when it is there
+            "--secret-env-vars=COPILOT_PROVIDER_API_KEY", $"--available-tools={(tools ? Tools : "none")}", .. Denied.Select(d => $"--deny-tool={d}"),
+            "--session-id", sid];   // resumes it when it is there. "none" is no tool's name: an empty list would allow them all
         if (plugin is not null)
             cmd.Add($"--plugin-dir={Path.GetFullPath(plugin)}");
         if (!string.IsNullOrEmpty(agent))

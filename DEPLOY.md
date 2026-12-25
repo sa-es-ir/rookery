@@ -281,8 +281,13 @@ provider (the `/login` subscription) always runs on Claude Code.
 Do not run `copilot` for Rookery with your own home, and do not trust a folder in it: each repo
 has its own `COPILOT_HOME` at `$WORKSPACE/copilot/<owner>_<repo>`, and Rookery empties it, except
 the sessions, before each call. The RTK hook does not run on Copilot, since its hooks are off.
-Before you change the version, test again that nothing in a repo steers the agent: hooks, MCP servers, skills,
-commands and agent files in the worktree.
+Before you change the version, test on your machine that nothing in a repo steers the agent
+(hooks, MCP servers, skills, commands and agent files) and that the deny rules hold. It needs no key:
+
+```bash
+dotnet run --project server/Rookery.Tests -- copilot        # the copilot on your PATH
+docker run --rm -e COPILOT=1.0.129 -v "${PWD}:/src:ro" mcr.microsoft.com/dotnet/sdk:11.0 sh /src/server/Rookery.Tests/run-as.sh   # Linux, both users
+```
 
 ## 6. Git identity — server, rookery
 
