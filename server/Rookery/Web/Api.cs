@@ -65,7 +65,8 @@ public static partial class Api
             ("GET", "/api/runs") => Reply.Json(200, new JsonObject { ["runs"] = Runs(s, Web.Query(url, "repo")) }),
             ("GET", "/api/skills") => Reply.Json(200, new JsonObject { ["skills"] = Catalog() }),
             ("GET", "/api/admin") => Reply.Json(200, Admin()),
-            ("POST", "/api/admin/provider") => SetProvider(s.Login, Read(body)),
+            ("POST", "/api/admin/provider") => SetFor("provider", s.Login, Read(body)),
+            ("POST", "/api/admin/harness") => SetFor("harness", s.Login, Read(body)),
             ("GET", "/api/keys") => Reply.Json(200, Keys(s.Login)),
             ("POST", "/api/keys") => AddKey(s.Login, Read(body)),
             ("POST", "/api/keys/select") => SelectKey(s.Login, Read(body)),
@@ -283,8 +284,10 @@ public static partial class Api
     private static JsonObject Admin()
     {
         using var con = Db.Open();
-        var stored = con.Rows("SELECT key, value FROM settings WHERE key LIKE 'provider%'").ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
-        var overrides = stored.Where(r => r.Key.Contains(':')).ToDictionary(r => r.Key.Split(':', 2)[1], r => r.Value);
+        var stored = con.Rows("SELECT key, value FROM settings WHERE key LIKE 'provider%' OR key LIKE 'harness%'").ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
+        Dictionary<string, string> Per(string what) =>
+            stored.Where(r => r.Key.StartsWith(what + ":", StringComparison.Ordinal)).ToDictionary(r => r.Key.Split(':', 2)[1], r => r.Value);
+        var (overrides, harnesses) = (Per("provider"), Per("harness"));
         // each login's newest session, swept 8 h after it ends: its repo list and whether it is live
         var newest = new Dictionary<string, (string Repos, double Expires)>();
         foreach (var row in con.Rows("SELECT login, repos, expires FROM sessions ORDER BY expires"))
@@ -314,7 +317,13 @@ public static partial class Api
                 return one;
             })]),
             ["overrides"] = new JsonObject(overrides.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)o.Value))),
-            ["owners"] = new JsonArray([.. count.Keys.Union(overrides.Keys).Order(StringComparer.Ordinal).Select(o => new JsonObject
+            ["harness"] = new JsonObject
+            {
+                ["default"] = stored.GetValueOrDefault("harness", "claude"),
+                ["copilot"] = Copilot.Installed(),
+                ["overrides"] = new JsonObject(harnesses.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)o.Value))),
+            },
+            ["owners"] = new JsonArray([.. count.Keys.Union(overrides.Keys).Union(harnesses.Keys).Order(StringComparer.Ordinal).Select(o => new JsonObject
             {
                 ["owner"] = o,
                 ["repos"] = count.GetValueOrDefault(o),
@@ -337,19 +346,23 @@ public static partial class Api
         };
     }
 
-    // owner null is the default, which is never dropped; provider null drops the owner's override
-    private static Reply SetProvider(string login, JsonObject? asked)
+    // what: provider or harness. owner null is the default, which is never dropped; what null drops the owner's override
+    private static Reply SetFor(string what, string login, JsonObject? asked)
     {
-        var (owner, name) = (Text(asked?["owner"]), Text(asked?["provider"]));
-        if (asked is null || !asked.ContainsKey("owner") || !asked.ContainsKey("provider") || owner is null != asked["owner"] is null
-            || name is null != asked["provider"] is null || owner is not null && !Owner.IsMatch(owner) || owner is null && name is null)
-            return Error(400, """expected {"owner": null or "<owner>", "provider": "<name>", or null to drop an owner's override}""");
-        if (name is not null && !Providers.Ready(name))
+        var (owner, name) = (Text(asked?["owner"]), Text(asked?[what]));
+        if (asked is null || !asked.ContainsKey("owner") || !asked.ContainsKey(what) || owner is null != asked["owner"] is null
+            || name is null != asked[what] is null || owner is not null && !Owner.IsMatch(owner) || owner is null && name is null)
+            return Error(400, $$"""expected {"owner": null or "<owner>", "{{what}}": "<name>", or null to drop an owner's override}""");
+        if (what == "harness" && name is not null && !Providers.Harnesses.Contains(name))
+            return Error(422, $"{name} is not one of {string.Join(", ", Providers.Harnesses)}");
+        if (what == "harness" && name == "copilot" && !Copilot.Installed())
+            return Error(422, "the copilot CLI is not installed on this box");
+        if (what == "provider" && name is not null && !Providers.Ready(name))
             return Error(422, $"{name} cannot run: unknown, or its key is not in .env");
-        if (name == "claude" && owner is not null && !Config.Own.Contains(owner.ToLowerInvariant()))
+        if (what == "provider" && name == "claude" && owner is not null && !Config.Own.Contains(owner.ToLowerInvariant()))
             return Error(422, $"the subscription runs only the owners in OWN, and {owner} is not one");
-        Save(owner is null ? "provider" : $"provider:{owner}", name);
-        Shell.Log($"provider for {owner ?? "default"} -> {name ?? "default"} by {login}");
+        Save(owner is null ? what : $"{what}:{owner}", name);
+        Shell.Log($"{what} for {owner ?? "default"} -> {name ?? "default"} by {login}");
         return Reply.Json(200, Admin());
     }
 

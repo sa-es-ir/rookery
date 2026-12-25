@@ -60,7 +60,7 @@ Rookery has four agents:
 - `pr-reviewer` reviews a pull request when a person asks for it.
 - `scope-checker` finds changes that the plan did not ask for: refactors, abstractions, flags and defensive code. No slot uses it by default. To use it, add `{ "agent": "scope-checker", "mode": "check" }` to `after`.
 
-The tasks do not use an agent. They use the default Claude harness.
+The tasks do not use an agent. They use the default agent of the harness (Claude Code or GitHub Copilot CLI).
 
 To add an agent, write `.rookery/agents/<name>.md`. Use the Claude Code agent format. The frontmatter can have only these keys: `name`, `description`, `tools`, `model` and `skills`.
 

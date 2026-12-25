@@ -14,9 +14,11 @@ public class NoKeyException(string owner, string why = "no API key") : RookeryEx
     public string Why => why;
 }
 
-/// <summary>The backend behind each owner's claude calls, the owners' own keys, and what a call cost.</summary>
+/// <summary>The backend and the harness behind each owner's calls, the owners' own keys, and what a call cost.</summary>
 public static class Providers
 {
+    public static readonly string[] Harnesses = ["claude", "copilot"];
+
     /// <summary>A provider a call could run on: known, and its key (if it needs one) is in .env.</summary>
     public static bool Ready(string name) =>
         Config.Defaults.Providers.TryGetValue(name, out var p) && (p.Key is null || Config.Keys[name] != "");
@@ -101,6 +103,26 @@ public static class Providers
             }
         }
         return (Fallback(owner) ?? throw new NoKeyException(owner), null, null);
+    }
+
+    /// <summary>The CLI repo's calls on provider go through: the operator's `harness:&lt;owner&gt;` override, else the
+    /// `harness` default, else claude. The subscription is Claude Code's own login, so it runs on nothing else.</summary>
+    public static string Harness(string repo, string provider)
+    {
+        if (Config.Defaults.Providers.GetValueOrDefault(provider)?.Key is null)
+            return "claude";
+        var own = $"harness:{repo.Split('/')[0]}";
+        using var con = Db.Open();
+        var stored = con.Rows("SELECT key, value FROM settings WHERE key IN ($1, 'harness')", own).ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
+        return stored.GetValueOrDefault(own) ?? stored.GetValueOrDefault("harness", "claude");
+    }
+
+    /// <summary>The harness that last ran session sid: the other one has no such session to resume. Null: never run.</summary>
+    public static string? HarnessOf(string sid)
+    {
+        using var con = Db.Open();
+        return con.Rows("SELECT json_extract(detail, '$.harness') FROM steps WHERE what = 'claude' AND json_extract(detail, '$.sid') = $1 "
+            + "ORDER BY rowid DESC LIMIT 1", sid) is [[var harness]] ? harness as string ?? "claude" : null;
     }
 
     /// <summary>USD of one call: the CLI's own figure on Claude, the provider's price table elsewhere. A model the

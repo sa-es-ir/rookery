@@ -111,7 +111,32 @@
     "claude": {},
     "anthropic": {
       "url": "https://api.anthropic.com",
-      "key": "CLAUDE_API_KEY"
+      "key": "CLAUDE_API_KEY",
+      "copilot_models": {
+        "opus": "claude-opus-5-6",
+        "sonnet": "claude-sonnet-5-6",
+        "haiku": "claude-haiku-5-5"
+      },
+      "copilot_price": {
+        "claude-opus-5-6": [
+          4,
+          0.2,
+          20,
+          5
+        ],
+        "claude-sonnet-5-6": [
+          2,
+          0.1,
+          10,
+          2.5
+        ],
+        "claude-haiku-5-5": [
+          0.5,
+          0.05,
+          2.5,
+          0.625
+        ]
+      }
     },
     "deepseek": {
       "url": "https://api.deepseek.com/anthropic",

@@ -167,7 +167,7 @@ adduser --disabled-password --gecos "" rookery-run
 usermod -aG rookery-run rookery          # we read its transcripts and share the worktrees
 cat > /etc/sudoers.d/rookery-run <<'EOF'
 Defaults:rookery !use_pty, !lecture
-Defaults:rookery env_keep += "ANTHROPIC_BASE_URL ANTHROPIC_API_KEY ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL"
+Defaults:rookery env_keep += "ANTHROPIC_BASE_URL ANTHROPIC_API_KEY ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL COPILOT_PROVIDER_TYPE COPILOT_PROVIDER_BASE_URL COPILOT_PROVIDER_API_KEY COPILOT_MODEL"
 rookery ALL=(rookery-run) NOPASSWD: ALL
 EOF
 chmod 440 /etc/sudoers.d/rookery-run && visudo -cf /etc/sudoers.d/rookery-run
@@ -178,6 +178,7 @@ cancel (`pkill -s` on the job's session) would miss it.
 
 The `env_keep` line lets a non-Claude `PROVIDER` (below) reach the agent. sudo keeps those
 variables only when the orchestrator sets them, so with `PROVIDER=claude` it changes nothing.
+The `COPILOT_*` names are for the second harness (below).
 
 Then step 7 (CLI, `/login`, RTK) **as `rookery-run`**, not `rookery`, plus
 `git config --global safe.directory '*'` (the worktrees are `rookery`'s). On a box that
@@ -259,6 +260,29 @@ with "no API key for <owner>" and a link to the Keys page. Not even the stored d
 owner outside `OWN`. The admin page does not offer `claude` for those
 owners, and the startup log names each old `claude` override for one of them. Before you
 deploy this, check the Owners table and set an override for every owner that must keep running.
+
+### GitHub Copilot CLI as the harness — optional
+
+The agent can run on the GitHub Copilot CLI in place of Claude Code, on the same provider and
+key (`anthropic`, `deepseek`, `glm`; an owner's own key too). It needs no GitHub login and no
+Copilot plan. Install it **as `rookery-run`** (the user that runs the agent), pinned to the
+version the isolation was tested on:
+
+```bash
+npm install -g --prefix ~/.local @github/copilot@1.0.129
+~/.local/bin/copilot --version
+```
+
+The sudoers `env_keep` line needs the four `COPILOT_*` names from §5b. Then select it on
+`/admin.html`: "Default harness", or the Harness column for one owner. It applies from the next
+job, with no restart. A plan conversation stays on the harness that it started on. The `claude`
+provider (the `/login` subscription) always runs on Claude Code.
+
+Do not run `copilot` for Rookery with your own home, and do not trust a folder in it: each repo
+has its own `COPILOT_HOME` at `$WORKSPACE/copilot/<owner>_<repo>`, and Rookery empties it, except
+the sessions, before each call. The RTK hook does not run on Copilot, since its hooks are off.
+Before you change the version, test again that nothing in a repo steers the agent: hooks, MCP servers, skills,
+commands and agent files in the worktree.
 
 ## 6. Git identity — server, rookery
 

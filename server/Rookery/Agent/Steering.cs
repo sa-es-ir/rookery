@@ -108,7 +108,8 @@ public static partial class Steering
             (notes, said) = ("", "left out: over the 64 KB limit");
         }
         job.Memory = notes;
-        List<(string, JsonNode?)> step = [("branch", c.Base), ("sha", s.Sha), ("provider", provider)];
+        job.Harness = Providers.Harness(c.Repo, provider);
+        List<(string, JsonNode?)> step = [("branch", c.Base), ("sha", s.Sha), ("provider", provider), ("harness", job.Harness)];
         if (keyId is not null)
             step.Add(("key_id", keyId));
         if (s.Guide != "")

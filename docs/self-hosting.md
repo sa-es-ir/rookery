@@ -10,6 +10,7 @@ You can run your own Rookery server with your own GitHub App. This page gives th
 | `git`, with `user.name` and `user.email` set | Rookery makes the commits. |
 | `gh` | Reads issues, writes comments and opens pull requests. |
 | `claude` | Writes the plan and the code. |
+| `copilot` | Optional. GitHub Copilot CLI: the agent can use it in place of `claude`, with an API key. Select it on `/admin.html`. |
 | `openssl` | Signs the token of the GitHub App. |
 
 ## 1. Make a GitHub App

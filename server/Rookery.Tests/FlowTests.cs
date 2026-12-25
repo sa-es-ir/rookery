@@ -612,6 +612,20 @@ internal static class FlowTests
         Config.DigestCap = 500;
         Check(Notes.Digest(learned) is var cut && cut.StartsWith("(earlier calls cut)") && cut.Length < 600, "the tail, where a failure is");
         Config.DigestCap = cap;
+        // Copilot's own log: same digest, from its events
+        static string Event(string type, string data) => $$"""{"type":"{{type}}","data":{{data}}}""";
+        Put(string.Join("\n",
+            Event("tool.execution_start", """{"toolName":"view","arguments":{"path":"a.py"}}"""),
+            Event("tool.execution_complete", """{"success":true,"result":{"content":"SECRET"}}"""),
+            Event("tool.execution_start", """{"toolName":"bash","arguments":{"command":"npm test"}}"""),
+            Event("tool.execution_complete", """{"success":true,"shellExecution":{"exitCode":3},"result":{"content":"1 failing"}}"""),
+            Event("tool.execution_complete", """{"success":false,"error":{"message":"no such path"},"result":{"content":"x"}}"""),
+            Event("assistant.message", """{"content":"Done."}"""), Event("assistant.message", """{"content":""}""")), Config.CopilotHome("o/r"), "session-state", "sid-2", "events.jsonl");
+        Db.Begin(c, "implement");
+        Db.Step("o/r", "claude", ("key", "task-0"), ("status", "task-done"), ("harness", "copilot"), ("sid", "sid-2"));
+        var onCopilot = Shell.Active["o/r"].Id;
+        Db.Finish("o/r", "ok");
+        Equal(Notes.Digest(onCopilot), "## task-0 (STATUS: task-done)\n- view: a.py\n- bash: npm test\n    ! 1 failing\n    ! no such path\nReply:\nDone.", "copilot's digest");
         // with RUN_AS, a 0700 project dir hides the transcript from us: found and read as RUN_AS
         var (sh, ran) = (Shell.Sh, new List<string[]>());
         Config.RunAs = "runner";

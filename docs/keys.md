@@ -18,6 +18,8 @@ You cannot add keys for an organization. The operator of Rookery sets the provid
 
 The provider of the selected key gets your code. Read the data policy of that provider before you add a key.
 
+The agent runs in Claude Code or in GitHub Copilot CLI. The operator of Rookery selects which one. Your key works with both. In this page, a "Claude call" is one call of the agent in either of them.
+
 ## Add a key
 
 1. In the portal, select **API keys** in the menu on the left.
