@@ -44,7 +44,7 @@ The files are then in the pull request. If you merge the pull request, the files
 
 An issue that already has a plan keeps its plan where it is when you change the setting.
 
-If you comment while the label is `rookery:awaiting-input` or `rookery:awaiting-approval`, Rookery reads the comment as a reply. It updates the plan in the same Claude session.
+If you comment while the label is `rookery:awaiting-input` or `rookery:awaiting-approval`, Rookery reads the comment as a reply. It updates the plan in the same agent session.
 
 ## Approval
 
@@ -62,7 +62,7 @@ Only a person with write, maintain or admin access to the repository can approve
 
 Rookery does the tasks in `tasks.md` in order. For each task:
 
-1. Rookery starts a new Claude session for that task only.
+1. Rookery starts a new agent session for that task only.
 2. The agent does the task. The agent does not commit.
 3. The agent must reply with `STATUS: task-done`.
 4. Rookery ticks the task in `tasks.md` and commits the change.
@@ -113,7 +113,7 @@ If Rookery has no API key for the owner of the repository, the run does not star
 
 ## Cancel
 
-A person with write access can cancel a running job in the portal. Rookery stops the Claude call, writes a comment and sets `rookery:error`. Comment `approve` to continue.
+A person with write access can cancel a running job in the portal. Rookery stops the agent call, writes a comment and sets `rookery:error`. Comment `approve` to continue.
 
 ## Review a pull request
 

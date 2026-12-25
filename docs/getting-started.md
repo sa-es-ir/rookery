@@ -42,7 +42,7 @@ The [Workflow](workflow.md) page tells you what each label means.
 Open the [portal](/portal.html). For each repository, you see:
 
 - The runs of today and their cost.
-- Each step of a run: the tasks, each Claude call, the commits and the pull request.
+- Each step of a run: the tasks, each agent call, the commits and the pull request.
 - The workflow that the next issue gets.
 
 You can cancel a running job from the portal. You cannot approve a plan from the portal. Approval is always an issue comment.

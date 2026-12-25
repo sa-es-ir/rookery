@@ -453,7 +453,7 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
   <aside class="side">
     <a class="logo" href="/"><span class="mark"><img src="/rookery.jpg" alt=""></span>rookery</a>
     <div class="pick">
-      <h4>Repos <span title="Claude calls today (UTC), of the repo's daily cap">runs today</span></h4>
+      <h4>Repos <span title="Agent calls today (UTC), of the repo's daily cap">runs today</span></h4>
       <nav class="repos" id="repos"></nav>
       <select class="mpick" id="mpick" aria-label="Repo"></select>
     </div>
@@ -753,7 +753,7 @@ function stepView(s){
         + (s.skipped ? ' · kept the home\'s ' + s.skipped.join(', ') : '')
         + (s.memory ? ' · notes ' + s.memory : ''))],
     task: () => ['Task ' + s.i + ' of ' + s.of + ' — ' + s.text],
-    claude: () => ['claude ', h('span', {class: 'mono'}, s.key), ' → ' + s.status, h('small', null, usd(s.usd || 0))],
+    claude: () => ['agent ', h('span', {class: 'mono'}, s.key), ' → ' + s.status, h('small', null, usd(s.usd || 0))],
     tick: () => ['Ticked task ' + s.i + ' in tasks.md'],
     commit: () => [s.step ? 'Committed step ' : s.i ? 'Committed task ' : 'Committed the follow-up',
       s.step ? h('span', {class: 'mono'}, 'rk:' + s.step) : s.i ? String(s.i) : '', ...inRepo(), h('small', null, s.sha)],
@@ -771,7 +771,7 @@ function stepView(s){
     error: () => ['Stopped', s.type && h('small', null, s.type), h('pre', null, s.message),
       s.trace && h('details', {class: 'say-edit'}, h('summary', null, 'Traceback'), h('pre', null, s.trace))],
     posted: () => ['Posted the review → ' + s.verdict],
-    skipped: () => ['Already reviewed at ', h('span', {class: 'mono'}, s.head.slice(0, 7)), ' — no claude call'],
+    skipped: () => ['Already reviewed at ', h('span', {class: 'mono'}, s.head.slice(0, 7)), ' — no agent call'],
     remembered: () => ['Wrote the repo notes', h('small', null, s.chars + ' chars · ' + s.sha + ' · from run ' + s.source)],
   }[s.what] || (() => [s.what]);
   const cls = s.what === 'task' || s.what === 'step' ? 'task' : s.what === 'error' || s.what === 'reverted' || s.status === 'failed' ? 'bad'
@@ -803,7 +803,7 @@ async function one(){
         r.ended && h('span', null, 'Ended ', h('b', null, day(r.ended))),
         r.ended && h('span', null, 'Duration ', h('b', null, dur(r.ended - r.started))),
         h('span', null, 'Model cost ', h('b', null, usd(r.usd))),
-        h('span', null, 'Claude calls ', h('b', null, String(r.steps.filter(s => s.what === 'claude').length))))),
+        h('span', null, 'Agent calls ', h('b', null, String(r.steps.filter(s => s.what === 'claude').length))))),
     r.steps.length ? h('div', {class: 'steps'}, r.steps.map(stepView))
       : h('p', {class: 'empty'}, 'Nothing logged yet.'));
   if (open) box.querySelector('details').open = true;
@@ -1551,7 +1551,7 @@ function addKey(o, d){
 async function stop(r){
   const after = r.act === 'pr-review' ? 'The pull request gets an error comment. Ask for a review again to rerun it.'
     : 'The issue gets an error comment and rookery:error. Commenting approve resumes at the first unticked task.';
-  if (!await ask('Cancel run ' + r.id + '?', [r.repo + '#' + r.n + ' · ' + ACT[r.act], 'The running claude call stops at once. ' + after],
+  if (!await ask('Cancel run ' + r.id + '?', [r.repo + '#' + r.n + ' · ' + ACT[r.act], 'The running agent call stops at once. ' + after],
     'Cancel run', 'Keep running')) return;
   try {
     await call('/api/runs/' + r.id + '/cancel', {method: 'POST'});

@@ -36,10 +36,10 @@ Each repository has two limits for each UTC day:
 
 | Limit | Default |
 | --- | --- |
-| Claude calls | 30 |
+| Agent calls | 30 |
 | Cost | 20 USD |
 
-Rookery checks the limits before each Claude call. Failed calls also count. When a repository reaches a limit, Rookery writes a comment and sets `rookery:error`. The tasks before that point stay committed. On the next UTC day, comment `approve` to continue.
+Rookery checks the limits before each agent call. Failed calls also count. When a repository reaches a limit, Rookery writes a comment and sets `rookery:error`. The tasks before that point stay committed. On the next UTC day, comment `approve` to continue.
 
 The limits of one repository do not change the limits of other repositories.
 

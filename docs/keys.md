@@ -1,6 +1,6 @@
 # API keys
 
-Each Claude call of a run uses a model provider. The provider gets the prompt and the code that the agent reads. You can add your own API key for a provider. Then your key pays for the calls on your repositories.
+Each agent call of a run uses a model provider. The provider gets the prompt and the code that the agent reads. You can add your own API key for a provider. Then your key pays for the calls on your repositories.
 
 ## Who can add keys
 
@@ -18,8 +18,7 @@ You cannot add keys for an organization. The operator of Rookery sets the provid
 
 The provider of the selected key gets your code. Read the data policy of that provider before you add a key.
 
-The agent runs in Claude Code or in GitHub Copilot CLI. The operator of Rookery selects which one. Your key works with both. In this page, a "Claude call" is one call of the agent in either of them.
-
+The agent runs in Claude Code or in GitHub Copilot CLI. The operator of Rookery selects which one. Your key works with both.
 ## Add a key
 
 1. In the portal, select **API keys** in the menu on the left.
@@ -32,7 +31,7 @@ If you have no selected key, Rookery selects the new key. Rookery does not check
 
 ## Select a key
 
-You can keep more than one key. Only the selected key is used. To change it, select a different key in the list. The change applies from the next Claude call, also in a running job.
+You can keep more than one key. Only the selected key is used. To change it, select a different key in the list. The change applies from the next agent call, also in a running job.
 
 **Rookery's default** is the provider that the operator selects for your account. If the operator selected no provider for your account, you cannot select **Rookery's default**.
 
@@ -42,7 +41,7 @@ Select **Remove** next to the key. If it is the selected key, the runs use **Roo
 
 ## No key
 
-If your account has no selected key and no default, a run does not start. Rookery writes a comment with a link to the **Keys** page and sets `rookery:error`. No Claude call occurs, and the run does not count in the daily limits.
+If your account has no selected key and no default, a run does not start. Rookery writes a comment with a link to the **Keys** page and sets `rookery:error`. No agent call occurs, and the run does not count in the daily limits.
 
 To start the run again after you add a key:
 
@@ -53,7 +52,7 @@ To start the run again after you add a key:
 
 - Rookery encrypts the key before it writes it to its database. The operator's master key is necessary to read it.
 - Rookery never shows the key again. The portal shows only the provider, the label and the last 4 characters.
-- Rookery uses the key only for the Claude calls on your repositories.
+- Rookery uses the key only for the agent calls on your repositories.
 - The daily limits of each repository also apply to calls on your own key.
 
-During a call, the key is in the environment of the Claude process on the Rookery server. The agents of all repositories run as the same user on that server. Thus an agent that runs at the same time could read the key. Use a key that you can revoke, and set a spending limit for it at the provider.
+During a call, the key is in the environment of the agent process on the Rookery server. The agents of all repositories run as the same user on that server. Thus an agent that runs at the same time could read the key. Use a key that you can revoke, and set a spending limit for it at the provider.
