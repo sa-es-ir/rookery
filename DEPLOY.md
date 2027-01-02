@@ -289,6 +289,33 @@ dotnet run --project server/Rookery.Tests -- copilot        # the copilot on you
 docker run --rm -e COPILOT=1.0.129 -v "${PWD}:/src:ro" mcr.microsoft.com/dotnet/sdk:11.0 sh /src/server/Rookery.Tests/run-as.sh   # Linux, both users
 ```
 
+### OpenCode as the harness — optional
+
+The agent can also run on OpenCode, on the same providers and keys. It needs no OpenCode
+account. Install it **as `rookery-run`**, pinned to the version the isolation was tested on:
+
+```bash
+npm install -g --prefix ~/.local @opencode/cli@2.6.7
+~/.local/bin/opencode --version
+```
+
+The sudoers file needs no change: the call uses `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`,
+which §5b keeps. Select it on `/admin.html`, as you select Copilot. An owner of a personal
+account that runs on its own key can also choose a harness on the portal's Keys page. That
+choice wins over the admin page for as long as the key is selected.
+
+Each repo has its own OpenCode home at `$WORKSPACE/opencode/<owner>_<repo>`. Rookery empties it,
+except the sessions, before each call. If you remove a CLI that an owner's setting uses, the
+startup log names it, and the jobs of that owner fail until you install it again or change the
+setting. The RTK hook does not run on OpenCode.
+
+Before you change the version, run the same test for it. It needs no key:
+
+```bash
+dotnet run --project server/Rookery.Tests -- opencode        # the opencode on your PATH
+docker run --rm -e OPENCODE=2.6.7 -v "${PWD}:/src:ro" mcr.microsoft.com/dotnet/sdk:11.0 sh /src/server/Rookery.Tests/run-as.sh   # Linux, both users
+```
+
 ## 6. Git identity — server, rookery
 
 ```bash

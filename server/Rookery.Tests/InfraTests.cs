@@ -287,6 +287,18 @@ internal static class InfraTests
         Equal(Copilot.Read("sh: copilot: not found\nexit 127", "deepseek").Error, "sh: copilot: not found", "why it never ran");
         Throws(() => Copilot.Read(Said + "\nexit 0", "deepseek"), "reported no tokens", "no cost is never a guess");
         Throws(() => Copilot.Read(Used("gpt-x") + "\nexit 0", "deepseek"), "gpt-x", "nor an unpriced model");
+
+        // OpenCode: our plugin's count of each model call, where input_tokens is without the cached ones
+        const string Part = """{"type":"text","part":{"messageID":"m2","text":"hi"}}""" + "\n";
+        const string Use = """{"use":{"input_tokens":1000000,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":1000000,"output_tokens":1000000}}""" + "\n";
+        Check(OpenCode.Read(Part.Replace("m2", "m1").Replace("hi", "first") + Part + Part.Replace("hi", "there") + Use + Use + "\nexit 0", Providers.PriceOf("deepseek", "deepseek-flash"))
+            is ("hi\nthere", var spent, "") && Math.Abs(spent - (2 * ((0.30 * 2) + 0.006 + 1.20))) < 1e-9, "opencode: the last message whole, every call paid for");
+        Check(OpenCode.Read(Part + Use + "\nexit 0", Providers.PriceOf("anthropic", "claude-opus-5-6")) is (_, var ant, "") && Math.Abs(ant - (4 + 0.2 + 5 + 20)) < 1e-9, "a cache write at its own price");
+        double[] price = [1, 1, 1];
+        Check(OpenCode.Read(Use + """{"type":"error","error":{"message":"bad key"}}""" + "\n\ntail\nexit 1", price) is ("", > 3.9, "bad key"), "a failed call costs too");
+        Equal(OpenCode.Read("sh: opencode: not found\nexit 127", price).Error, "sh: opencode: not found", "why it never ran");
+        Throws(() => OpenCode.Read(Part + "\nexit 0", price), "reported no tokens", "no cost is never a guess");
+        Throws(() => Providers.PriceOf("deepseek", "gpt-x"), "gpt-x", "nor an unpriced model");
     }
 
     private static void Put(string key, string? value)
@@ -324,11 +336,14 @@ internal static class InfraTests
         Put("provider:acme", null);
 
         // the harness: an owner's override, else the default, else claude; the subscription is always claude's
-        Equal(Providers.Harness("acme/r", "glm"), "claude", "nobody switched");
+        Equal(Providers.Harness("acme/r", "glm", true), "claude", "nobody switched");
         Put("harness", "copilot");
-        Check(Providers.Harness("acme/r", "glm") == "copilot" && Providers.Harness("o/r", "claude") == "claude", "the default, but for the subscription");
+        Check(Providers.Harness("acme/r", "glm", true) == "copilot" && Providers.Harness("o/r", "claude", false) == "claude", "the default, but for the subscription");
         Put("harness:acme", "claude");
-        Check(Providers.Harness("acme/r", "glm") == "claude" && Providers.Harness("o/r", "glm") == "copilot", "one owner's override");
+        Check(Providers.Harness("acme/r", "glm", true) == "claude" && Providers.Harness("o/r", "glm", false) == "copilot", "one owner's override");
+        Put("pick:acme", "opencode");
+        Check(Providers.Harness("acme/r", "glm", true) == "opencode" && Providers.Harness("acme/r", "glm", false) == "claude", "its own choice beats that, while its own key pays");
+        Put("pick:acme", null);
         Put("harness:acme", null);
         Put("harness", null);
     }

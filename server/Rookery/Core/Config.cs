@@ -9,7 +9,7 @@ public record Slot(string? Agent, string[] Skills, string Instructions, string? 
 
 /// <summary>A backend behind the claude CLI. All null: the CLI's own /login. Price is USD per million tokens: input, cache
 /// read, output, and cache write where it is not billed as plain input. CopilotModels and CopilotPrice replace Models and
-/// Price under Copilot, which knows no aliases and reports no USD (claude-haiku-5-5 is at its price above 100K tokens:
+/// Price under Copilot and OpenCode, which know no aliases and report no USD (claude-haiku-5-5 is at its price above 100K tokens:
 /// never under-counted).</summary>
 public record Provider(string? Url = null, string? Key = null, OrderedDictionary<string, string>? Models = null,
     OrderedDictionary<string, double[]>? Price = null, OrderedDictionary<string, string>? CopilotModels = null,
@@ -134,6 +134,9 @@ public static class Config
 
     /// <summary>repo's COPILOT_HOME: its sessions, never another repo's.</summary>
     public static string CopilotHome(string repo) => Path.Combine(Path.GetFullPath(Workspace), "copilot", repo.Replace('/', '_'));
+
+    /// <summary>repo's OpenCode home: its sessions, never another repo's.</summary>
+    public static string OpenCodeHome(string repo) => Path.Combine(Path.GetFullPath(Workspace), "opencode", repo.Replace('/', '_'));
 
     /// <summary>Per-issue state, inside the target repo.</summary>
     public static string PlanDir(int n) => $"agent-plans/{n}";

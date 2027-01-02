@@ -108,8 +108,7 @@ public static class Repos
         RmTree(clone);
         if (File.Exists(Config.MemoryFile(repo)))
             File.Delete(Config.MemoryFile(repo));
-        var sessions = Config.CopilotHome(repo);
-        if (Directory.Exists(sessions))
+        foreach (var sessions in new[] { Config.CopilotHome(repo), Config.OpenCodeHome(repo) }.Where(Directory.Exists))
         {
             if (Config.RunAs != "")   // what is in it is that user's
                 Shell.Sh([.. Shell.AsAgent("rm -rf \"$1\"/* \"$1\"/.[!.]*"), sessions]);

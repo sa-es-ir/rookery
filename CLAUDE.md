@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 dotnet run --project server/Rookery.Tests                          # the whole test suite (asserts, no framework, no network)
 dotnet run --project server/Rookery.Tests -- copilot               # the real Copilot CLI in a hostile worktree, on a fake model (no key)
+dotnet run --project server/Rookery.Tests -- opencode              # the same for the real OpenCode CLI
 dotnet run --project server/Rookery                                # webhook + portal on 127.0.0.1:$PORT (default 8787)
 npx smee-client --url https://smee.io/<ch> --target http://127.0.0.1:8787/
 dotnet run --project server/Rookery -- owner/repo 12               # dry run: plan issue 12 as if just labelled
@@ -323,10 +324,11 @@ gives `claude` to any other owner, `/api/admin/provider` refuses that override (
 logs an old one.
 
 **Harnesses.** `Claude.Run()` is every agent call; which CLI runs it is a second axis next to the
-provider: `claude` (default) or `copilot` (`Agent/Copilot.cs`, the server only, not the CLI in
-`cli/`), on the same keys. `Providers.Harness()` reads the `harness:<owner>` row in `settings`, else
-`harness`; only `/admin.html` sets them (`POST /api/admin/harness`, 422 when `Copilot.Installed()`
-is false). The `claude` provider has no key, so it always runs on `claude`. `Steering.Pin()` fixes it
+provider: `claude` (default), `copilot` (`Agent/Copilot.cs`) or `opencode` (`Agent/OpenCode.cs`; both the server only, not the CLI in
+`cli/`), on the same keys. `Providers.Harness()` reads from `settings` the owner's own `pick:<owner>`
+(only while its own key is selected; set on the Keys page, `POST /api/keys/harness`, `Api.CanManage()`),
+else the operator's `harness:<owner>`, else `harness` (`/admin.html`, `POST /api/admin/harness`). Both
+refuse one that is not `Providers.Installed()` (422). The `claude` provider has no key, so it always runs on `claude`. `Steering.Pin()` fixes it
 for the job (`Job.Harness`), and a resumed call stays where its `sid` last ran
 (`Providers.HarnessOf()`): a session exists in one harness only. The `base` and `claude` steps log
 `harness`. Copilot has no system prompt (what steers goes above the prompt, on stdin), no model
@@ -341,6 +343,14 @@ named `rk:planmaker` replaced ours; a tool allowlist; the same five deny rules; 
 version of the CLI, run the tests' `copilot` mode (`CopilotTests`, and in `run-as.sh` as the two
 users): the real CLI, a repo full of hooks, MCP servers, skills, commands and agent files, and a
 bare call first that shows the traps work.
+OpenCode (v2, pinned to the version in DEPLOY.md; test mode `opencode`) follows the same rule, none of it optional: a home per repo
+(`Config.OpenCodeHome()`), emptied but for its sessions before each call; the `OPENCODE_DISABLE_*`
+switches, with config, skills and the role (`rk-role`) only from that home; our own plugin in it, which drops instruction
+files found next to what the agent reads, drops tools off the allowlist, counts the tokens of every model call
+(stdout has none for a compaction) and sets the real URL, so no plugin means no call; deny rules
+after the allow rules, since the last match wins, and wider than claude's five because they match text;
+a shell wrapper that takes the key out of the agent's commands and ends one after 10 minutes. `OpenCode.Read()`
+prices with `copilot_price`, else `price`; no tokens throws.
 
 **Owners' own keys.** A personal account adds keys for `anthropic`, `deepseek` or `glm` on the
 portal's Keys page (`#keys`; `/api/keys*` in `Api.cs`, `Api.CanManage()` = the signed-in login *is*
@@ -491,7 +501,7 @@ behaviour there, and both sides must follow. `Shell.Sh()` throws on non-zero; pa
 
 Phases 1–5 (GitHub App, onboarding
 without a restart, approval and caps per repo, parallel repos, portal/API/run log) are
-built and deployed (https://rookery.run, see [DEPLOY.md](DEPLOY.md)); phase 6 (a second
-harness) is the GitHub Copilot CLI.
+built and deployed (https://rookery.run, see [DEPLOY.md](DEPLOY.md)); phase 6 (more
+harnesses) is the GitHub Copilot CLI and OpenCode.
 
 For designing UI pages you must use @DESIGN.md file and follow the rules/patterns there.

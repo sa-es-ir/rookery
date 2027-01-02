@@ -80,8 +80,11 @@ public static class Startup
                 all.Add($"{key} is claude, but that owner is not in OWN: its jobs fail until the owner selects a key or the admin page changes it");
             }
         }
-        if (con.Rows("SELECT COUNT(*) FROM settings WHERE key LIKE 'harness%' AND value = 'copilot'")[0][0] is long and > 0 && !Copilot.Installed())
-            all.Add("the harness is copilot for some owners, but the copilot CLI is not installed for the agent's user: their jobs will fail");
+        foreach (var row in con.Rows("SELECT DISTINCT value FROM settings WHERE key LIKE 'harness%' OR key LIKE 'pick:%'"))
+        {
+            if (row[0] is string harness && !Providers.Installed(harness))
+                all.Add($"the harness is {harness} for some owners, but the {harness} CLI is not installed for the agent's user: their jobs will fail");
+        }
         if (Config.KeySecret == "" && con.Rows("SELECT COUNT(*) FROM keys")[0][0] is long and > 0 and var n)
             all.Add($"KEY_SECRET is not set: {n} owner keys cannot be read, and their owners' jobs will fail");
         if (Config.ClientId == "" || Config.ClientSecret == "")

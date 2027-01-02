@@ -373,9 +373,10 @@ ul.tip li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5
 .keyc .add{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
 /* two rows, so no box cuts its text: provider and label, then the key and its button */
 @media(min-width:601px){.keyc .add>:nth-child(2){grid-column:2/-1} .keyc .add>:nth-child(3){grid-column:1/3}}
-.keyc .add input,.keyc .add select{width:100%;padding:10px 14px;background:var(--panel);color:var(--ash);
+.keyc .add input,.keyc select{width:100%;padding:10px 14px;background:var(--panel);color:var(--ash);
   border:1px solid var(--smoke);border-radius:8px;font:400 13px var(--mono);letter-spacing:0}
-.keyc .add select:focus{outline:none;border-color:rgb(107,33,239);box-shadow:rgb(7,122,199) 0 0 0 1px}
+.keyc select:disabled{opacity:.55}
+.keyc select:focus{outline:none;border-color:rgb(107,33,239);box-shadow:rgb(7,122,199) 0 0 0 1px}
 
 /* skill catalog */
 .cat{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
@@ -1500,6 +1501,7 @@ async function catalog(){
 /* --- API keys. A key goes in once and never comes back: the server returns its provider, label
    and last 4 characters only. Every change answers with the whole view, which is drawn again. --- */
 const PROV = {claude: 'Anthropic (Claude)', anthropic: 'Anthropic (Claude)', deepseek: 'DeepSeek', glm: 'Z.ai (GLM)'};
+const HARNESS = {claude: 'Claude Code', copilot: 'GitHub Copilot CLI', opencode: 'OpenCode'};
 const send = (path, method, body) => call(path, {method, headers: {'Content-Type': 'application/json'},
   body: body && JSON.stringify(body)}).then(d => (keys(d), true), e => (toast(e.message), false));
 
@@ -1532,8 +1534,20 @@ function keyCard(o, d){
       row(!sel, !o.fallback, pick(null), 'Rookery\'s default',
         o.fallback ? 'The operator\'s choice: ' + (PROV[o.fallback] || o.fallback) + '.'
           : 'Not available for ' + o.owner + '. Add a key and select it.')),
+    h('div', {class: 'cap'}, 'Harness'), harness(o, d, sel),
+    h('p', {class: 'note'}, sel ? 'The agent CLI that your runs use. A change applies from the next job.'
+      : 'Select your own key to choose the agent CLI. Without one, the operator chooses it.'),
     d.enabled && h('div', {class: 'cap'}, 'Add a key'),
     d.enabled ? addKey(o, d) : h('p', {class: 'note'}, 'Adding keys is off on this Rookery: the operator has not set KEY_SECRET.'));
+}
+
+function harness(o, d, sel){
+  const now = sel && o.harness || '', name = k => HARNESS[k] || k;
+  return h('select', {'aria-label': 'Harness for ' + o.owner, disabled: !sel, onchange: e =>
+      send('/api/keys/harness', 'POST', {owner: o.owner, harness: e.target.value || null}).then(ok => ok ? toast('Harness saved') : keys())},
+    h('option', {value: '', selected: !now}, 'Default (' + name(o.harness_default) + ')'),
+    d.harnesses.map(k => h('option', {value: k, selected: k === now}, name(k))),
+    now && !d.harnesses.includes(now) && h('option', {value: now, selected: true, disabled: true}, name(now) + ' (not installed)'));
 }
 
 function addKey(o, d){

@@ -32,8 +32,13 @@ public static partial class Notes
         var said = new List<string>();
         foreach (var call in calls)
         {
-            var copilot = (string?)call["harness"] == "copilot";
-            var text = (string?)call["sid"] is not { } sid ? "" : copilot ? Session(repo, sid) : Transcript(sid);
+            var harness = (string?)call["harness"];
+            var text = (string?)call["sid"] is not { } sid ? "" : harness switch
+            {
+                "copilot" => Session(Config.CopilotHome(repo), "session-state", sid, "events.jsonl"),
+                "opencode" => Session(Config.OpenCodeHome(repo), "sessions", $"{sid}.jsonl"),
+                _ => Transcript(sid),
+            };
             if (text == "")
             {
                 Shell.Log($"job {job}: no transcript for claude {call["key"]} — skipped");
@@ -46,7 +51,22 @@ public static partial class Notes
             void Failed(string body) => lines.AddRange(Py.SplitLines(body).Take(5).Select(l => Py.Head($"    ! {l}", 200)));
             foreach (var entry in Py.SplitLines(text).Select(Copilot.Parse).OfType<JsonObject>())
             {
-                if (copilot)
+                if (harness == "opencode")
+                {
+                    var part = entry["part"] as JsonObject ?? [];
+                    var state = part["state"] as JsonObject ?? [];
+                    if (Str(part["text"]) is { Length: > 0 } last)
+                        reply = last;
+                    if (Str(part["tool"]) is not { } tool)
+                        continue;
+                    Used(tool, state["input"]);
+                    if (Str(state["status"]) == "error")
+                        Failed(Str(state["error"]) ?? "");
+                    else if ((state["metadata"]?["metadata"]?["exit"]?.GetValue<int>() ?? 0) != 0)   // a failed command is a success there
+                        Failed(Str(state["output"]) ?? "");
+                    continue;
+                }
+                if (harness == "copilot")
                 {
                     var data = entry["data"] as JsonObject ?? [];
                     var result = Str(data["result"]?["content"]) ?? "";
@@ -170,10 +190,10 @@ public static partial class Notes
         return found is null ? "" : Encoding.UTF8.GetString(File.ReadAllBytes(found));
     }
 
-    // Copilot's log of the same session
-    private static string Session(string repo, string sid)
+    // another harness's log of the same session
+    private static string Session(params string[] path)
     {
-        var file = Path.Combine(Config.CopilotHome(repo), "session-state", sid, "events.jsonl");
+        var file = Path.Combine(path);
         if (Config.RunAs != "")
             return Shell.Sh(["sudo", "-n", "-u", Config.RunAs, "cat", file], check: false);
         return File.Exists(file) ? Encoding.UTF8.GetString(File.ReadAllBytes(file)) : "";

@@ -70,6 +70,7 @@ public static partial class Api
             ("GET", "/api/keys") => Reply.Json(200, Keys(s.Login)),
             ("POST", "/api/keys") => AddKey(s.Login, Read(body)),
             ("POST", "/api/keys/select") => SelectKey(s.Login, Read(body)),
+            ("POST", "/api/keys/harness") => PickHarness(s.Login, Read(body)),
             _ => NoEndpoint,
         };
     }
@@ -284,7 +285,7 @@ public static partial class Api
     private static JsonObject Admin()
     {
         using var con = Db.Open();
-        var stored = con.Rows("SELECT key, value FROM settings WHERE key LIKE 'provider%' OR key LIKE 'harness%'").ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
+        var stored = con.Rows("SELECT key, value FROM settings WHERE key LIKE 'provider%' OR key LIKE 'harness%' OR key LIKE 'pick:%'").ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
         Dictionary<string, string> Per(string what) =>
             stored.Where(r => r.Key.StartsWith(what + ":", StringComparison.Ordinal)).ToDictionary(r => r.Key.Split(':', 2)[1], r => r.Value);
         var (overrides, harnesses) = (Per("provider"), Per("harness"));
@@ -320,7 +321,7 @@ public static partial class Api
             ["harness"] = new JsonObject
             {
                 ["default"] = stored.GetValueOrDefault("harness", "claude"),
-                ["copilot"] = Copilot.Installed(),
+                ["installed"] = Py.List(Providers.Harnesses.Where(Providers.Installed)),
                 ["overrides"] = new JsonObject(harnesses.Select(o => KeyValuePair.Create(o.Key, (JsonNode?)o.Value))),
             },
             ["owners"] = new JsonArray([.. count.Keys.Union(overrides.Keys).Union(harnesses.Keys).Order(StringComparer.Ordinal).Select(o => new JsonObject
@@ -329,6 +330,7 @@ public static partial class Api
                 ["repos"] = count.GetValueOrDefault(o),
                 ["own"] = Config.Own.Contains(o.ToLowerInvariant()),
                 ["key"] = keyed.GetValueOrDefault(o),
+                ["pick"] = keyed.ContainsKey(o) ? stored.GetValueOrDefault($"pick:{o}") : null,   // no key of its own, no say
             })]),
             ["users"] = new JsonArray([.. con.Rows("SELECT login, first, last, logins FROM users ORDER BY last DESC").Select(u =>
             {
@@ -353,10 +355,8 @@ public static partial class Api
         if (asked is null || !asked.ContainsKey("owner") || !asked.ContainsKey(what) || owner is null != asked["owner"] is null
             || name is null != asked[what] is null || owner is not null && !Owner.IsMatch(owner) || owner is null && name is null)
             return Error(400, $$"""expected {"owner": null or "<owner>", "{{what}}": "<name>", or null to drop an owner's override}""");
-        if (what == "harness" && name is not null && !Providers.Harnesses.Contains(name))
-            return Error(422, $"{name} is not one of {string.Join(", ", Providers.Harnesses)}");
-        if (what == "harness" && name == "copilot" && !Copilot.Installed())
-            return Error(422, "the copilot CLI is not installed on this box");
+        if (what == "harness" && Unusable(name) is { } no)
+            return no;
         if (what == "provider" && name is not null && !Providers.Ready(name))
             return Error(422, $"{name} cannot run: unknown, or its key is not in .env");
         if (what == "provider" && name == "claude" && owner is not null && !Config.Own.Contains(owner.ToLowerInvariant()))
@@ -365,6 +365,11 @@ public static partial class Api
         Shell.Log($"{what} for {owner ?? "default"} -> {name ?? "default"} by {login}");
         return Reply.Json(200, Admin());
     }
+
+    // why name, if any, cannot be a harness here
+    private static Reply? Unusable(string? name) => name is null ? null
+        : !Providers.Harnesses.Contains(name) ? Error(422, $"{name} is not one of {string.Join(", ", Providers.Harnesses)}")
+        : !Providers.Installed(name) ? Error(422, $"the {name} CLI is not installed on this Rookery") : null;
 
     // an owner's keys are that account's own: personal accounts only, an org runs on the operator's choice. owner as
     // Config.Repos spells it
@@ -386,10 +391,13 @@ public static partial class Api
                     ["owner"] = o,
                     ["fallback"] = Providers.Fallback(o),
                     ["selected"] = con.Rows("SELECT CAST(value AS INTEGER) FROM settings WHERE key = $1", $"key:{o}") is [[long id]] ? id : null,
+                    ["harness"] = con.Rows("SELECT value FROM settings WHERE key = $1", $"pick:{o}") is [[string pick]] ? pick : null,
+                    ["harness_default"] = Providers.Harness($"{o}/", KeyProviders().First(), false),
                     ["keys"] = new JsonArray([.. con.Rows("SELECT id, provider, label, last4, added, by FROM keys WHERE owner = $1 ORDER BY id", o)
                         .Select(k => new JsonObject(names.Select((name, i) => KeyValuePair.Create(name, Value(k[i])))))]),
                 })]),
             ["providers"] = Py.List(KeyProviders()),
+            ["harnesses"] = Py.List(Providers.Harnesses.Where(Providers.Installed)),
         };
     }
 
@@ -441,6 +449,20 @@ public static partial class Api
         }
         Save($"key:{owner}", id?.ToString(CultureInfo.InvariantCulture));
         Shell.Log($"key {id?.ToString(CultureInfo.InvariantCulture) ?? "none"} selected for {owner} by {login}");
+        return Reply.Json(200, Keys(login));
+    }
+
+    // what the owner's runs go through while its own key pays; harness null: the operator's choice
+    private static Reply PickHarness(string login, JsonObject? asked)
+    {
+        if (Text(asked?["owner"]) is not { } owner || !asked!.ContainsKey("harness") || Text(asked["harness"]) is var name && name is null != asked["harness"] is null)
+            return Error(400, """expected {"owner": "<owner>", "harness": "<name>" or null}""");
+        if (!CanManage(login, owner))
+            return Error(404, "no such owner");
+        if (Unusable(name) is { } no)
+            return no;
+        Save($"pick:{owner}", name);
+        Shell.Log($"harness for {owner} -> {name ?? "default"} by {login}, its owner");
         return Reply.Json(200, Keys(login));
     }
 

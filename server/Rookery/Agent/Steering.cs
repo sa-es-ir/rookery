@@ -108,7 +108,7 @@ public static partial class Steering
             (notes, said) = ("", "left out: over the 64 KB limit");
         }
         job.Memory = notes;
-        job.Harness = Providers.Harness(c.Repo, provider);
+        job.Harness = Providers.Harness(c.Repo, provider, keyId is not null);
         List<(string, JsonNode?)> step = [("branch", c.Base), ("sha", s.Sha), ("provider", provider), ("harness", job.Harness)];
         if (keyId is not null)
             step.Add(("key_id", keyId));
@@ -240,6 +240,13 @@ public static partial class Steering
             meta[key] = value is ">" or "|" or ">-" or "|-" ? "" : value.Trim('\'', '"');
         }
         return meta;
+    }
+
+    /// <summary>An agent file's text under its frontmatter, for a harness that does not read the file itself.</summary>
+    public static string Persona(string path)
+    {
+        var text = Py.ReadText(path).TrimStart('\ufeff');
+        return FrontmatterBlock.Match(text) is { Success: true } m ? text[(m.Index + m.Length)..] : text;
     }
 
     /// <summary>An agent file held to the allowlist. The CLI reads the persona itself, from the plugin.</summary>

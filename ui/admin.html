@@ -105,7 +105,7 @@ function h(tag, attrs, ...kids){
 const when = t => t ? new Date(t * 1000).toLocaleString() : '—';
 function say(msg, err){ $('#status').textContent = msg; $('#status').className = 'status' + (err ? ' err' : ''); }
 
-const HARNESS = {claude: 'Claude Code', copilot: 'GitHub Copilot CLI'};
+const HARNESS = {claude: 'Claude Code', copilot: 'GitHub Copilot CLI', opencode: 'OpenCode'};
 
 async function save(what, owner, value){
   say('Saving…');
@@ -127,7 +127,7 @@ function render(){
     h('input', {type: 'radio', name: 'default', checked: p.name === d.default, disabled: !p.ready,
                 onchange: () => save('provider', null, p.name)}),
     p.name, p.ready ? null : h('small', null, `needs ${p.key}`))));
-  const off = k => k === 'copilot' && !d.harness.copilot;   // the CLI is not on the box
+  const off = k => !d.harness.installed.includes(k);   // the CLI is not on the box
   $('#harness').replaceChildren(...Object.entries(HARNESS).map(([k, name]) => h('label', null,
     h('input', {type: 'radio', name: 'harness', checked: k === d.harness.default, disabled: off(k), onchange: () => save('harness', null, k)}),
     name, off(k) ? h('small', null, 'not installed') : null)));
@@ -145,7 +145,7 @@ function render(){
   $('#owners').replaceChildren(...(d.owners.length ? d.owners.map(o => h('tr', null,
     h('td', null, h('span', {class: 'mono'}, o.owner)), h('td', {class: 'num'}, String(o.repos)),
     h('td', null, o.key ? h('span', {class: 'lbl ok'}, o.key) : h('span', {class: 'none'}, '—')), h('td', null, pick(o.owner, o.own)),
-    h('td', null, runner(o.owner), subscribed(o) ? h('span', {class: 'none note'}, 'Subscription: runs on Claude Code') : null)))
+    h('td', null, runner(o.owner), o.pick ? h('span', {class: 'none note'}, `Own choice: ${HARNESS[o.pick] || o.pick}`) : null, subscribed(o) ? h('span', {class: 'none note'}, 'Subscription: runs on Claude Code') : null)))
     : [h('tr', null, h('td', {colspan: 5, class: 'none'}, 'No owners yet.'))]));
   $('#failures').replaceChildren(...(d.failures.length ? d.failures.map(f => h('tr', null,
     h('td', {class: 'num'}, '#' + f.job), h('td', null, when(f.at)), h('td', null, h('span', {class: 'mono'}, f.repo)),

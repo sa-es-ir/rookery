@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Rookery;
 
 /// <summary>Every agent call, and what holds it: no MCP, none of the target repo's settings, the deny rules, the caps,
-/// RUN_AS. The claude CLI's command line is here; the other harness's is in Copilot.</summary>
+/// RUN_AS. The claude CLI's command line is here; the other harnesses' are in Copilot and OpenCode.</summary>
 public static class Claude
 {
     /// <summary>The one re-ask for a reply with no STATUS line.</summary>
@@ -101,9 +101,11 @@ public static class Claude
         // the sudoers env_keep line (DEPLOY.md §5b)
         var (provider, keyId, secret) = Providers.For(c.Repo);
         var env = Providers.Env(provider, secret);
-        // a conversation goes on where it started: the other harness has no such session
+        // a conversation goes on where it started: another harness has no such session
         var harness = Config.Defaults.Providers[provider].Key is null ? "claude"
-            : (resume ? Providers.HarnessOf(sid) : null) ?? job?.Harness ?? Providers.Harness(c.Repo, provider);
+            : (resume ? Providers.HarnessOf(sid) : null) ?? job?.Harness ?? Providers.Harness(c.Repo, provider, keyId is not null);
+        if (!Providers.Installed(harness))   // never another one in its place: someone chose this one
+            throw new RookeryException($"the harness of this run, {harness}, is not installed on this Rookery server. Choose another one, or ask the operator to install it.");
         wt ??= Worktrees.Worktree(c);
         Shell.Log($"#{c.N} {harness} {key}{(resume ? " (resume)" : "")} — this takes a while...");
 
@@ -113,16 +115,18 @@ public static class Claude
             var (output, text, marker, usd) = ("", "", Match.Empty, 0.0);
             try
             {
-                if (harness == "copilot")
+                if (harness != "claude")
                 {
-                    // it has no system prompt to add to: what steers goes in front of the task. Args are claude's flags, and
-                    // only the memory call has them, to take its tools away
-                    (output, usd, var error) = Copilot.Call(c, sid, system == "" || input != prompt ? input : $"{system}\n\n---\n\n{input}", wt,
-                        provider, secret, model, s.Agent, job?.Plugin, mates.Select(m => m.Wt), s.Args is null);
+                    // no system prompt to add to: what steers goes in front of the task. Args are claude's flags, and only
+                    // the memory call has them, to take its tools away
+                    var said = system == "" || input != prompt ? input : $"{system}\n\n---\n\n{input}";
+                    (output, usd, var error) = harness == "copilot"
+                        ? Copilot.Call(c, sid, said, wt, provider, secret, model, s.Agent, job?.Plugin, mates.Select(m => m.Wt), s.Args is null)
+                        : OpenCode.Call(c, sid, said, wt, provider, secret, model, s.Agent, job?.Plugin, s.Args is null);
                     if (error != "")
                     {
                         output = "";
-                        throw new RookeryException($"copilot failed: {error}");
+                        throw new RookeryException($"{harness} failed: {error}");
                     }
                     text = output;
                 }

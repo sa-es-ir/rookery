@@ -16,7 +16,7 @@
   <a href="https://github.com/sa-es-ir/rookery/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/sa-es-ir/rookery?style=flat-square&color=fd8925"></a>
   <img alt=".NET 11" src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square&logo=dotnet&logoColor=white">
   <img alt="Dependencies: one" src="https://img.shields.io/badge/dependencies-1-2ea44f?style=flat-square">
-  <img alt="Harness: Claude Code or GitHub Copilot CLI" src="https://img.shields.io/badge/harness-Claude%20Code%20%7C%20Copilot%20CLI-6b21ef?style=flat-square">
+  <img alt="Harness: Claude Code, GitHub Copilot CLI or OpenCode" src="https://img.shields.io/badge/harness-Claude%20Code%20%7C%20Copilot%20CLI%20%7C%20OpenCode-6b21ef?style=flat-square">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square"></a>
 </p>
 
@@ -187,10 +187,12 @@ Linux guide in [DEPLOY.md](DEPLOY.md).
 ## 🔑 Model providers
 
 The model is chosen per GitHub owner: an owner's own key, or the operator's default. The
-agent harness is the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, or the
-[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli) on the same keys
-and under the same safety rules: the operator switches it on `/admin.html`, for everyone or
-per owner. The Claude login runs only on Claude Code, and so does the local CLI.
+agent harness is the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, the
+[GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli) or
+[OpenCode](https://opencode.ai), on the same keys and under the same safety rules. The operator
+sets it on `/admin.html`, for everyone or per owner, and an owner whose own key is selected
+picks it on the **Keys** page ([docs/harnesses.md](docs/harnesses.md)). The Claude login runs
+only on Claude Code, and so does the local CLI.
 
 | Provider               | Status       | Models behind the agent                    |
 | ---------------------- | ------------ | ------------------------------------------ |
@@ -268,7 +270,7 @@ Details: [docs/safety.md](docs/safety.md).
 - [x] Local CLI (plan, approve, follow-ups, review, memory) for Windows, macOS and Linux
 - [ ] OpenRouter (GPT, Gemini) — after tool-use quality tests
 - [ ] Claude on Bedrock — when an owner asks
-- [x] A second harness: GitHub Copilot CLI, on the same API keys
+- [x] More harnesses on the same API keys: GitHub Copilot CLI and OpenCode
 - [ ] Codex CLI as a harness — on demand
 
 Want one of these sooner? [Open an issue](https://github.com/sa-es-ir/rookery/issues).
