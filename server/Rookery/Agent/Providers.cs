@@ -17,7 +17,21 @@ public class NoKeyException(string owner, string why = "no API key") : RookeryEx
 /// <summary>The backend and the harness behind each owner's calls, the owners' own keys, and what a call cost.</summary>
 public static class Providers
 {
-    public static readonly string[] Harnesses = ["claude", "copilot"];
+    /// <summary>Each is its CLI's own command name.</summary>
+    public static readonly string[] Harnesses = ["claude", "copilot", "opencode"];
+
+    /// <summary>The harness's CLI is on this box, for the user the agent runs as.</summary>
+    public static Func<string, bool> Installed { get; set; } = harness =>
+    {
+        try
+        {
+            return harness == "claude" || Shell.Sh([.. Shell.AsAgent("command -v \"$1\""), harness], check: false) != "";
+        }
+        catch (System.ComponentModel.Win32Exception)   // no sh: a Windows box without Git's
+        {
+            return false;
+        }
+    };
 
     /// <summary>A provider a call could run on: known, and its key (if it needs one) is in .env.</summary>
     public static bool Ready(string name) =>
@@ -105,16 +119,19 @@ public static class Providers
         return (Fallback(owner) ?? throw new NoKeyException(owner), null, null);
     }
 
-    /// <summary>The CLI repo's calls on provider go through: the operator's `harness:&lt;owner&gt;` override, else the
-    /// `harness` default, else claude. The subscription is Claude Code's own login, so it runs on nothing else.</summary>
-    public static string Harness(string repo, string provider)
+    /// <summary>The CLI repo's calls on provider go through: the owner's own `pick:&lt;owner&gt;` when its own key pays, else the
+    /// operator's `harness:&lt;owner&gt;` override, else the `harness` default, else claude. The subscription is Claude Code's
+    /// own login, so it runs on nothing else.</summary>
+    public static string Harness(string repo, string provider, bool ownKey)
     {
         if (Config.Defaults.Providers.GetValueOrDefault(provider)?.Key is null)
             return "claude";
-        var own = $"harness:{repo.Split('/')[0]}";
+        var owner = repo.Split('/')[0];
         using var con = Db.Open();
-        var stored = con.Rows("SELECT key, value FROM settings WHERE key IN ($1, 'harness')", own).ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
-        return stored.GetValueOrDefault(own) ?? stored.GetValueOrDefault("harness", "claude");
+        var stored = con.Rows("SELECT key, value FROM settings WHERE key IN ($1, $2, 'harness')", $"pick:{owner}", $"harness:{owner}")
+            .ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
+        return (ownKey ? stored.GetValueOrDefault($"pick:{owner}") : null) ?? stored.GetValueOrDefault($"harness:{owner}")
+            ?? stored.GetValueOrDefault("harness", "claude");
     }
 
     /// <summary>The harness that last ran session sid: the other one has no such session to resume. Null: never run.</summary>
@@ -138,18 +155,26 @@ public static class Providers
         {
             return 0;
         }
-        if (Config.Defaults.Providers[name].Price is not { } price)
+        if (Config.Defaults.Providers[name].Price is null)
             return reply!["total_cost_usd"]?.GetValue<double>() ?? 0;
         var usd = 0.0;
         foreach (var (model, use) in reply!["modelUsage"]?.AsObject() ?? [])
         {
-            if (!price.TryGetValue(model, out var p))
-                throw new RookeryException($"no {name} price for model '{model}': add it to providers in prompts/defaults.json");
             double Tokens(string kind) => use![kind]?.GetValue<double>() ?? 0;
-            // a cache write is billed as a plain input token there
-            usd += ((Tokens("inputTokens") + Tokens("cacheCreationInputTokens")) * p[0]
-                + Tokens("cacheReadInputTokens") * p[1] + Tokens("outputTokens") * p[2]) / 1e6;
+            usd += Usd(PriceOf(name, model), Tokens("inputTokens"), Tokens("cacheReadInputTokens"), Tokens("cacheCreationInputTokens"), Tokens("outputTokens"));
         }
         return usd;
     }
+
+    /// <summary>name's price for model, for a harness that reports no USD of its own. None throws.</summary>
+    public static double[] PriceOf(string name, string model)
+    {
+        var p = Config.Defaults.Providers[name];
+        return (p.CopilotPrice ?? p.Price)?.GetValueOrDefault(model)
+            ?? throw new RookeryException($"no {name} price for model '{model}': add it to providers in prompts/defaults.json");
+    }
+
+    /// <summary>Tokens at price; input is without the cached ones. A cache write with no price of its own is plain input.</summary>
+    public static double Usd(double[] price, double input, double read, double write, double output) =>
+        (input * price[0] + read * price[1] + write * (price.Length > 3 ? price[3] : price[0]) + output * price[2]) / 1e6;
 }

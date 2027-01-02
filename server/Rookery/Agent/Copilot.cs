@@ -36,19 +36,6 @@ public static class Copilot
         echo; echo "exit $code"
         """;
 
-    /// <summary>The CLI is on this box, for the user the agent runs as.</summary>
-    public static Func<bool> Installed { get; set; } = () =>
-    {
-        try
-        {
-            return Shell.Sh(Shell.AsAgent("command -v copilot"), check: false) != "";
-        }
-        catch (System.ComponentModel.Win32Exception)   // no sh: a Windows box without Git's
-        {
-            return false;
-        }
-    };
-
     /// <summary>One call: the reply, its cost, and why it failed ("" = it did not).</summary>
     /// <param name="alias">The model as a role names it; null is sonnet, as for a call with no role.</param>
     /// <param name="plugin">The job's plugin directory.</param>
@@ -157,14 +144,9 @@ public static class Copilot
 
     private static double Cost(JsonNode use, string provider)
     {
-        var p = Config.Defaults.Providers[provider];
-        var model = (string)use["model"]!;
-        if ((p.CopilotPrice ?? p.Price)?.GetValueOrDefault(model) is not { } price)
-            throw new RookeryException($"no {provider} price for model '{model}': add it to providers in prompts/defaults.json");
         double Tokens(string kind) => use[kind]?.GetValue<double>() ?? 0;
         var (read, write) = (Tokens("cacheReadTokens"), Tokens("cacheWriteTokens"));
         // its inputTokens count the cached ones too
-        return ((Tokens("inputTokens") - read - write) * price[0] + read * price[1] + write * (price.Length > 3 ? price[3] : price[0])
-            + Tokens("outputTokens") * price[2]) / 1e6;
+        return Providers.Usd(Providers.PriceOf(provider, (string)use["model"]!), Tokens("inputTokens") - read - write, read, write, Tokens("outputTokens"));
     }
 }

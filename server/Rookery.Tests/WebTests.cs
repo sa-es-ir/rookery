@@ -338,7 +338,7 @@ internal static class WebTests
         var view = Get("/api/admin");
         Is(view["failures"], """[{"job": 1, "at": 5.0, "repo": "o/r", "act": "plan", "type": "KeyError", "frame": "Plan.cs:Run", "message": "m", "trace": "t"}]""", "our own bugs only");
         Check(S(view["default"]) == "claude" && Dump(view["overrides"]) == "{}", "the default");
-        Is(view["owners"], """[{"owner": "o", "repos": 2, "own": true, "key": null}]""", "owners");
+        Is(view["owners"], """[{"owner": "o", "repos": 2, "own": true, "key": null, "pick": null}]""", "owners");
         var keys = new Dictionary<string, string>(Config.Keys);
         foreach (var name in keys.Keys)
             Config.Keys[name] = "";   // whatever this box's .env has
@@ -355,7 +355,7 @@ internal static class WebTests
         Config.Keys["glm"] = "k";
         view = Body(Put("""{"owner": "acme", "provider": "glm"}"""));
         Check(Dump(view["overrides"]) == """{"acme": "glm"}""" && On("acme/x") == "glm" && On("o/r") == "claude", "one owner's override");
-        Check(Dump(view["owners"]).Contains("""{"owner": "acme", "repos": 0, "own": false, "key": null}"""), "shown with no repo served");
+        Check(Dump(view["owners"]).Contains("""{"owner": "acme", "repos": 0, "own": false, "key": null, "pick": null}"""), "shown with no repo served");
         Check(S(Body(Put("""{"owner": null, "provider": "glm"}"""))["default"]) == "glm" && On("o/r") == "glm", "the default");
         Is(Body(Put("""{"owner": "acme", "provider": null}"""))["overrides"], "{}", "dropped");
         var refused = Put("""{"owner": "acme", "provider": "claude"}""");
@@ -363,21 +363,21 @@ internal static class WebTests
         Is(Body(Put("""{"owner": "O", "provider": "claude"}"""))["overrides"], """{"O": "claude"}""", "o is in OWN");
         Put("""{"owner": "O", "provider": null}""");
         Equal(S(Body(Put(Claude))["default"]), "claude", "the default may stay claude");
-        var installed = Copilot.Installed;
+        var installed = Providers.Installed;
         Reply Run(string data) => Req("POST", "/api/admin/harness", alice, csrf, data);
-        Copilot.Installed = () => false;
+        Providers.Installed = h => h == "claude";
         Status(Run("""{"owner": null, "harness": "copilot"}"""), 422, "not on this box");
-        Copilot.Installed = () => true;
+        Providers.Installed = h => h != "opencode";
         Status(Run("""{"owner": null, "harness": "codex"}"""), 422, "unknown");
         Status(Run("""{"owner": null, "harness": null}"""), 400, "the default is never dropped");
         Status(Req("POST", "/api/admin/harness", dave, CsrfOf(dave), """{"owner": null, "harness": "copilot"}"""), 404, "the admin only");
         Run("""{"owner": "acme", "harness": "claude"}""");
         view = Body(Run("""{"owner": null, "harness": "copilot"}"""));
-        Is(view["harness"], """{"default": "copilot", "copilot": true, "overrides": {"acme": "claude"}}""", "the harness, default and one owner's");
+        Is(view["harness"], """{"default": "copilot", "installed": ["claude", "copilot"], "overrides": {"acme": "claude"}}""", "the harness, default and one owner's");
         Check(Dump(view["overrides"]) == "{}" && Dump(view["owners"]).Contains("\"acme\""), "not a provider, but its owner is shown");
         Run("""{"owner": "acme", "harness": null}""");
-        Is(Body(Run("""{"owner": null, "harness": "claude"}"""))["harness"], """{"default": "claude", "copilot": true, "overrides": {}}""", "and back");
-        Copilot.Installed = installed;
+        Is(Body(Run("""{"owner": null, "harness": "claude"}"""))["harness"], """{"default": "claude", "installed": ["claude", "copilot"], "overrides": {}}""", "and back");
+        Providers.Installed = installed;
         foreach (var (name, key) in keys)
             Config.Keys[name] = key;
         Config.Admins = [];
@@ -404,8 +404,10 @@ internal static class WebTests
             return Dump(d);
         }
         static string On() => Providers.For("alice/app").Name;
+        var installed = Providers.Installed;
+        Providers.Installed = h => h != "opencode";
         Config.KeySecret = "";
-        Is(Body(K("GET", "/api/keys")), """{"enabled": false, "owners": [{"owner": "alice", "fallback": null, "selected": null, "keys": []}], "providers": ["anthropic", "deepseek", "glm"]}""",
+        Is(Body(K("GET", "/api/keys")), """{"enabled": false, "owners": [{"owner": "alice", "fallback": null, "selected": null, "harness": null, "harness_default": "claude", "keys": []}], "providers": ["anthropic", "deepseek", "glm"], "harnesses": ["claude", "copilot"]}""",
             "never claude, never o's");
         Status(K("POST", "/api/keys", With()), 503, "no KEY_SECRET, no key");
         Config.KeySecret = "master-test";
@@ -428,10 +430,27 @@ internal static class WebTests
         Check(mine["selected"]!.GetValue<long>() == first, "a second key is not selected by itself");
         var second = mine["keys"]![1]!["id"]!.GetValue<long>();
         Check(K("POST", "/api/keys/select", $$"""{"owner": "alice", "id": {{second}} }""").Status == 200 && On() == "glm", "selected");
+        // the harness: the owner's own choice, saved apart from the admin's override and stronger than it
+        string Runs() => Providers.Harness("alice/app", "glm", Providers.For("alice/app").Id is not null);
+        Reply Pick(string data, string? sid = null) => K("POST", "/api/keys/harness", data, sid);
+        const string Copilot = """{"owner": "alice", "harness": "copilot"}""";
+        Status(Req("POST", "/api/keys/harness", alice, data: Copilot), 403, "no CSRF token");
+        Status(Pick(Copilot, dave), 404, "not dave's to set");
+        Status(Pick("""{"owner": "o", "harness": "copilot"}"""), 404, "nor o's alice's");
+        foreach (var d in new[] { """{"owner": "alice"}""", """{"harness": "copilot"}""", """{"owner": "alice", "harness": 1}""", "[]" })
+            Status(Pick(d), 400, d);
+        Status(Pick("""{"owner": "alice", "harness": "codex"}"""), 422, "unknown");
+        Status(Pick("""{"owner": "alice", "harness": "opencode"}"""), 422, "not on this box");
+        Setting("harness:alice", "claude");
+        mine = Body(Pick(Copilot))["owners"]![0]!;
+        Check(S(mine["harness"]) == "copilot" && S(mine["harness_default"]) == "claude" && Runs() == "copilot", "hers beats the admin's");
         var admins = Config.Admins;
         Config.Admins = ["alice"];
-        Check(Dump(Get("/api/admin")["owners"]).Contains("""{"owner": "alice", "repos": 1, "own": false, "key": "glm"}"""), "the admin sees which provider");
+        Check(Dump(Get("/api/admin")["owners"]).Contains("""{"owner": "alice", "repos": 1, "own": false, "key": "glm", "pick": "copilot"}"""), "the admin sees which provider and harness");
         Config.Admins = admins;
+        Check(Body(Pick("""{"owner": "alice", "harness": null}"""))["owners"]![0]!["harness"] is null && Runs() == "claude", "back to the default");
+        Setting("harness:alice", null);
+        Pick(Copilot);
         foreach (var d in new[] { """{"owner": "alice", "id": 999}""", """{"owner": "alice", "id": true}""", $$"""{"owner": "alice", "id": "{{first}}"}""", """{"owner": "o", "id": null}""" })
             Status(K("POST", "/api/keys/select", d), 404, d);
         Status(K("DELETE", $"/api/keys/{second}", sid: dave), 404, "someone else's key is no key");
@@ -439,6 +458,10 @@ internal static class WebTests
         Is(Body(K("GET", "/api/keys", sid: dave))["owners"], "[]", "dave has none");
         Check(K("DELETE", $"/api/keys/{second}").Status == 200 && Body(K("GET", "/api/keys"))["owners"]![0]!["selected"] is null, "the selected key removed");
         Throws<NoKeyException>(() => On(), "no API key", "alice is not in OWN, so nothing runs");
+        Setting("provider:alice", "deepseek");
+        Equal(Runs(), "claude", "without a key of hers, her choice says nothing");
+        Setting("provider:alice", null);
+        Setting("pick:alice", null);
         Check(K("POST", "/api/keys/select", $$"""{"owner": "alice", "id": {{first}} }""").Status == 200 && On() == "deepseek", "the other one");
         Status(K("POST", "/api/keys/select", """{"owner": "alice", "id": null}"""), 200, "none");
         Throws<NoKeyException>(() => On(), "no API key", "none selected");
@@ -450,6 +473,7 @@ internal static class WebTests
         Check(!seen.Any(x => x.Contains("0123456789")), "no key in any response or at rest");
         Config.Repos.TryRemove("alice/app", out _);
         Config.KeySecret = secret;
+        Providers.Installed = installed;
     }
 
     private static void SignOut()

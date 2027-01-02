@@ -18,7 +18,6 @@ You cannot add keys for an organization. The operator of Rookery sets the provid
 
 The provider of the selected key gets your code. Read the data policy of that provider before you add a key.
 
-The agent runs in Claude Code or in GitHub Copilot CLI. The operator of Rookery selects which one. Your key works with both.
 ## Add a key
 
 1. In the portal, select **API keys** in the menu on the left.
@@ -34,6 +33,10 @@ If you have no selected key, Rookery selects the new key. Rookery does not check
 You can keep more than one key. Only the selected key is used. To change it, select a different key in the list. The change applies from the next agent call, also in a running job.
 
 **Rookery's default** is the provider that the operator selects for your account. If the operator selected no provider for your account, you cannot select **Rookery's default**.
+
+## Select a harness
+
+The harness is the command-line agent that does the work: Claude Code, GitHub Copilot CLI or OpenCode. Your key works with all three. When one of your own keys is selected, you can select the harness under **Harness** on the same page. Refer to [Harnesses](harnesses.md).
 
 ## Remove a key
 

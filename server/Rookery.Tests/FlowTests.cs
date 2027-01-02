@@ -626,6 +626,17 @@ internal static class FlowTests
         var onCopilot = Shell.Active["o/r"].Id;
         Db.Finish("o/r", "ok");
         Equal(Notes.Digest(onCopilot), "## task-0 (STATUS: task-done)\n- view: a.py\n- bash: npm test\n    ! 1 failing\n    ! no such path\nReply:\nDone.", "copilot's digest");
+        // OpenCode's: what its script kept
+        Put(string.Join("\n",
+            """{"type":"tool_use","part":{"tool":"read","state":{"status":"completed","input":{"path":"a.py"},"output":"SECRET"}}}""",
+            """{"type":"tool_use","part":{"tool":"shell","state":{"status":"completed","input":{"command":"npm test"},"output":"1 failing","metadata":{"metadata":{"exit":3}}}}}""",
+            """{"type":"tool_use","part":{"tool":"shell","state":{"status":"error","input":{"command":"gh pr"},"error":"Permission denied: shell"}}}""",
+            """{"type":"text","part":{"text":"Done."}}"""), Config.OpenCodeHome("o/r"), "sessions", "sid-3.jsonl");
+        Db.Begin(c, "implement");
+        Db.Step("o/r", "claude", ("key", "task-0"), ("status", "task-done"), ("harness", "opencode"), ("sid", "sid-3"));
+        var onOpenCode = Shell.Active["o/r"].Id;
+        Db.Finish("o/r", "ok");
+        Equal(Notes.Digest(onOpenCode), "## task-0 (STATUS: task-done)\n- read: a.py\n- shell: npm test\n    ! 1 failing\n- shell: gh pr\n    ! Permission denied: shell\nReply:\nDone.", "opencode's digest");
         // with RUN_AS, a 0700 project dir hides the transcript from us: found and read as RUN_AS
         var (sh, ran) = (Shell.Sh, new List<string[]>());
         Config.RunAs = "runner";

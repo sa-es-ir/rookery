@@ -34,6 +34,7 @@ internal static class SteeringTests
         c = new("o/r", 3, Config.CloneDir("o/r"), "main");
         Pinned();
         OnCopilot();
+        OnOpenCode();
         Notes();
         AgentsMd();
         Slots();
@@ -246,7 +247,8 @@ internal static class SteeringTests
     // the same calls through Copilot: the key only in the env, no plugin name a repo could guess, no skill that is not ours
     private static void OnCopilot()
     {
-        var key = Config.Keys["deepseek"];
+        var (key, installed) = (Config.Keys["deepseek"], Providers.Installed);
+        Providers.Installed = _ => true;
         Config.Keys["deepseek"] = "sk-cop";
         Setting("provider:o", "deepseek");
         Setting("harness", "copilot");
@@ -311,11 +313,65 @@ internal static class SteeringTests
             return 0;
         });
         Setting("provider:o", null);
-        Config.Keys["deepseek"] = key;
+        (Config.Keys["deepseek"], Providers.Installed) = (key, installed);
         Shell.Sh = Real;
 
         static ShCall Failing(ShCall sh) => (args, cwd, check, env, input, track) => args.Contains("copilot")
             ? """{"type":"session.error","data":{"message":"no such model"}}""" + "\n\nexit 1" : sh(args, cwd, check, env, input, track);
+    }
+
+    // and through OpenCode
+    private static void OnOpenCode()
+    {
+        var (key, installed) = (Config.Keys["deepseek"], Providers.Installed);
+        Providers.Installed = _ => true;
+        Config.Keys["deepseek"] = "sk-open";
+        Setting("provider:o", "deepseek");
+        Setting("harness", "opencode");
+        void Answer(string output)
+        {
+            Fake(() => "");
+            var sh = Shell.Sh;
+            Shell.Sh = (args, cwd, check, env, input, track) =>
+            {
+                if (!args.Contains("opencode"))
+                    return sh(args, cwd, check, env, input, track);
+                Argv.Add(args);
+                Prompts.Add(input!);
+                Envs.Add(env);
+                return output;
+            };
+        }
+        const string Done = """{"type":"text","part":{"messageID":"m","text":"STATUS: plan-ready"}}""" + "\n" + """{"use":{"input_tokens":1000000,"output_tokens":0}}""" + "\n\nexit 0";
+        var slot = Config.Defaults.Workflow["plan"];
+        InJob(c, job =>
+        {
+            Answer(Done);
+            Claude.Run(c, "use `rk:verify`", "plan", step: slot, wt: Temp);
+            var argv = Argv[0];
+            var (config, role) = (Py.Loads(argv[6])!, argv[8]);
+            Check(argv[4] == Config.OpenCodeHome("o/r") && argv[7] == Path.GetFullPath(Path.Combine(job.Plugin!, "skills")), "the repo's own home, the job's skills");
+            Check(role.Contains("You turn a GitHub issue into a plan") && !role.Contains("`rk:") && After(argv, "--agent") == "rk-role", "our planmaker, under a name no built-in role has");
+            Check(Before(Prompts[0], "Use tabs.", "\n\n---\n\n", "use `verify`"), "what steers goes first, and names the skill as it is called there");
+            Check(config["permissions"]!.AsArray() is var rules && Py.Dumps(rules[0]) == """{"action": "*", "resource": "*", "effect": "deny"}""" && Py.Dumps(rules).Contains("*git push*"), "closed but for a list, and no push");
+            Equal(S(config["providers"]!["rk"]!["models"]!["model"]!["modelID"]), "deepseek-v4-pro", "the role's model");
+            Check(!argv.Any(a => a.Contains("sk-open")), "no key in argv");
+            Equal(string.Join(' ', Envs[0]!.Select(e => $"{e.Key}={e.Value}")), "ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic ANTHROPIC_API_KEY=sk-open", "the env");
+            Check(Logged(job.Id, "claude") is var step && S(step["harness"]) == "opencode" && step["usd"]!.GetValue<double>() == 1.32, "logged with our price");
+            Claude.Run(c, "p", "plan", resume: true, step: slot, wt: Temp);
+            Equal(After(Argv[1], "--session"), After(argv, "--session"), "the same session");
+            Claude.Run(c, "p", "memory", step: Config.Defaults.MemorySlot, wt: Temp);
+            Equal(Py.Loads(Argv[2][6])!["permissions"]!.AsArray().Count, 1, "the memory call: closed, and nothing else");
+            Answer("""{"type":"error","error":{"message":"no such model"}}""" + "\n\nexit 1");
+            Throws(() => Claude.Run(c, "p", "plan", step: slot, wt: Temp), "opencode failed: no such model", "a failed call says why");
+            Providers.Installed = h => h != "opencode";
+            Throws(() => Claude.Run(c, "p", "plan", step: slot, wt: Temp), "opencode, is not installed", "taken off the server: never another one in its place");
+            return 0;
+        });
+        Setting("provider:o", null);
+        Setting("harness", null);
+        (Config.Keys["deepseek"], Providers.Installed) = (key, installed);
+        Shell.Sh = Real;
     }
 
     private static (string System, JsonNode Base) StepRule() => InJob(c, job =>

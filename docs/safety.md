@@ -4,7 +4,7 @@ Rookery runs an AI agent on your code. These rules control what the agent can do
 
 ## The agent does not publish
 
-- The agent cannot run `git push` or `gh`. Rules in the command-line tool of the agent (Claude Code or GitHub Copilot CLI) block these commands.
+- The agent cannot run `git push` or `gh`. Rules in the command-line tool of the agent (Claude Code, GitHub Copilot CLI or OpenCode) block these commands.
 - Rookery commits each task. The agent does not commit.
 - Rookery pushes the branch. It does not push to the base branch.
 - Rookery opens a draft pull request. It does not merge.

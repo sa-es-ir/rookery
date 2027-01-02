@@ -1,6 +1,6 @@
 #!/bin/sh
-# The two users of DEPLOY.md 5b in a throwaway container, then FlowTests.RunAs(), and CopilotTests.Run() with the real
-# copilot CLI (COPILOT, a version). From the repo root, in PowerShell:
+# The two users of DEPLOY.md 5b in a throwaway container, then FlowTests.RunAs(), and CopilotTests and OpenCodeTests with
+# the real CLIs (COPILOT and OPENCODE, versions; CHECKS, only some of the three). From the repo root, in PowerShell:
 #   docker run --rm -v "${PWD}:/src:ro" mcr.microsoft.com/dotnet/sdk:11.0 sh /src/server/Rookery.Tests/run-as.sh
 set -e
 apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -qq -y sudo adduser procps >/dev/null 2>&1
@@ -54,10 +54,13 @@ mkdir /w
 tar -C /src --exclude=bin --exclude=obj -cf - server prompts fixtures agents skills | tar -C /w -xf -
 chown -R rookery:rookery /w
 chmod 755 /home/rookery
-# the npm package's own binary, without npm. Its version is the one DEPLOY.md installs, unless COPILOT says another
+# each npm package's own binary, without npm. Its version is the one DEPLOY.md installs, unless COPILOT or OPENCODE says another
 v=${COPILOT:-$(sed -n 's/.*@github\/copilot@\([0-9.]*\).*/\1/p' /src/DEPLOY.md | head -1)}
 curl -fsSL "https://registry.npmjs.org/@github/copilot-linux-x64/-/copilot-linux-x64-$v.tgz" | tar -xzf - -C $bin --strip-components=1 package/copilot
 chown rookery-run:rookery-run $bin/copilot
-for check in run-as copilot; do
+v=${OPENCODE:-$(sed -n 's/.*@opencode\/cli@\([0-9.]*\).*/\1/p' /src/DEPLOY.md | head -1)}
+curl -fsSL "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-$v.tgz" | tar -xzf - -C $bin --strip-components=2 package/bin/opencode
+chown rookery-run:rookery-run $bin/opencode
+for check in ${CHECKS:-run-as copilot opencode}; do
     sudo -u rookery -H sh -c 'umask 002; cd /w && TMPDIR=/home/rookery "$0" run --project server/Rookery.Tests -- "$1" rookery-run' "$(command -v dotnet)" $check
 done
